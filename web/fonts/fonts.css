@@ -1,0 +1,5 @@
+/* Google Sans, Google Sans Flex, Google Sans Code: SIL Open Font License 1.1 (OFL-*.txt),
+   trademarks in TRADEMARKS-*.md. Cut to Latin + symbols (tools: fontTools subset). */
+@font-face { font-family: "Google Sans Flex"; src: url("GoogleSansFlex.woff2") format("woff2"); font-weight: 300 900; font-display: swap; }
+@font-face { font-family: "Google Sans"; src: url("GoogleSans.woff2") format("woff2"); font-weight: 400 700; font-display: swap; }
+@font-face { font-family: "Google Sans Code"; src: url("GoogleSansCode.woff2") format("woff2"); font-weight: 300 800; font-display: swap; }

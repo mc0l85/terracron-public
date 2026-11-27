@@ -1,0 +1,23 @@
+# The image is built from an unpacked release: www/, engine/, deploy/ and the notices.
+# Everything else stays out of the build context.
+.git
+.gitignore
+.worktrees
+.crcheck
+.claude
+build
+private
+prd
+web
+addons
+docs
+tools
+*.tar.gz
+*.tar.gz.sha256
+**/__pycache__
+**/*.pyc
+engine/tests
+deploy/local.env
+docker-compose.yml
+Dockerfile
+.dockerignore

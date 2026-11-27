@@ -1,0 +1,52 @@
+[Unit]
+Description=TerraCron layer engine (fetch, render and publish map layers)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=terracron
+Group=terracron
+WorkingDirectory=/opt/terracron/engine
+Environment=TERRACRON_WEB_ROOT=/srv/terracron/www TERRACRON_CACHE=/var/lib/terracron/cache TERRACRON_STATE=/var/lib/terracron/state PYTHONUNBUFFERED=1
+# FT-8: the broker's 1 % sample (~5 spots/s) already fills the 30-min display cap; the full feed is ~11 GB/day
+Environment=TERRACRON_FT8_FEED=sample
+# Owner settings live in /etc/terracron/engine.env (root:terracron 0640, created once by the installer, never overwritten):
+# TERRACRON_WRITE_TOKEN and TERRACRON_WRITE_TOKEN_OLD go in /etc/terracron/engine.env (SECURITY.md), and so does
+# TERRACRON_CONTACT (api.weather.gov and others ask for a contact in the User-Agent). Not in this file: every
+# install or upgrade replaces it, and Environment= here is readable by every local user (systemctl show).
+# systemd reads the file before the sandbox below applies; "-" = no file is fine. Its values override Environment=.
+EnvironmentFile=-/etc/terracron/engine.env
+# Environment=TERRACRON_WRITE_ALLOW=<CIDRs>   (deploy/install.sh writes it in terracron-engine.service.d/write-allow.conf: the networks nginx lets write; unset = the private ranges)
+ExecStart=/opt/terracron/venv/bin/python -m terracron_engine run
+# The engine exits by itself when a deploy changes its code; Restart=always brings up the new version.
+Restart=always
+RestartSec=5
+Nice=5
+MemoryMax=3000M
+NoNewPrivileges=yes
+ProtectHome=yes
+PrivateTmp=yes
+# Sandbox: the whole file system read-only except the three directories in Environment= above.
+# Nothing under /opt/terracron is a mount of its own, so the deploy's rename swap of
+# /opt/terracron/engine shows through (a bind mount there would pin the old directory).
+ProtectSystem=strict
+ReadWritePaths=/srv/terracron/www /var/lib/terracron/cache /var/lib/terracron/state
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+RestrictRealtime=yes
+LockPersonality=yes
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+SystemCallArchitectures=native
+# nginx (another user) must read the layers it writes
+UMask=0022
+# No MemoryDenyWriteExecute: numeric Python wheels can need writable+executable pages.
+# The engine pings systemd (sd_notify WATCHDOG=1); no ping for 3 min = hung, restarted.
+WatchdogSec=180
+NotifyAccess=main
+
+[Install]
+WantedBy=multi-user.target

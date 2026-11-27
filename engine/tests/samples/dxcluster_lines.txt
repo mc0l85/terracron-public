@@ -1,0 +1,47 @@
+# DX-cluster telnet lines (DXSpider layout). The spots are real, recorded 2026-09-23 from
+# HamQTH's public DX-cluster CSV (hamqth.com/dxc_csv.php) and laid out as a node sends them;
+# the telnet feed itself needs a callsign login, which this recording did not use.
+Hello, this is a DX cluster node. Please enter your call:
+WWV de VE7CC <21>:   SFI=150, A=10, K=2, No Storms -> No Storms
+To ALL de SOMEONE: announcement text, not a spot
+DX de KJ7EP:      14081.2  EA1AA                                       2219Z
+DX de WB5XX:      18101.2  JA9NFO                                      2219Z
+DX de K1GND:      14239.9  TI3IEY                                      2219Z
+DX de DK9BTX:     14310.0  TI5VK        tnx 73                         2219Z
+DX de IZ1MHY:     14090.0  3V8LL        NIL HERE                       2219Z
+DX de N6HPO:      18148.0  CU2BN        DM13KD<>HM77DT 5-4 IN SO-CAL   2217Z
+DX de LU1XAW:     14200.0  LU1XAW       patagonia argentina            2217Z
+DX de DF6PF:      14310.0  TI5VK        58 strong                      2217Z
+DX de K4TXX:      24915.0  JA7QVI                                      2217Z
+DX de 3V8LL:      14090.9  3V8LL        waiting for cqww               2216Z
+DX de ON3UI:      14310.0  TI5VK                                       2216Z
+DX de KQ4ZIO:     14080.0  AM3MERCE     FT4 EL96ww -> JN11bi           2216Z
+DX de F4DSK:      14089.0  N3BMC        RTTY - tnx QSO                 2216Z
+DX de DK9BTX:     14250.0  TN8GD        5up                            2215Z
+DX de K3NRX:      14260.1  YT3PL        Lui is nice and strong 2nite   2215Z
+DX de K4TXX:      21074.0  JH1LPZ                                      2214Z
+DX de W1SJ:       14225.0  W1AW/1       Vermont !!                     2214Z
+DX de JA1ADU:     21074.0  HI3A         FT8, CQ ASIA                   2213Z
+DX de W5RCG:      14240.0  TI3IEY                                      2213Z
+DX de KD9VV:      21336.0  CX/N7JI                                     2213Z
+DX de JA1ADU:     21074.0  HI8A         FT8, CQ ASIA                   2213Z
+DX de KR4BGL:      7182.0  W1AW         Portable 1                     2213Z
+DX de NP3V:       18131.0  8P5KM                                       2213Z
+DX de WB5XX:      18101.2  PB0AKY                                      2212Z
+DX de W5RCG:      21336.0  CX/N7JI                                     2212Z
+DX de N6HPO:      18148.0  GI0EJU       DM13KD<>IO64JQ 5-6 IN SO-CAL   2212Z
+DX de JR6RRD:     28074.0  ZF1EJ        FT8 WKG JA                     2211Z
+DX de EA8DMZ:     14250.0  TN8GD        UPPP                           2211Z
+DX de IT9VXS:     14087.0  IT9VXS       Old Commodore with interface   2211Z
+DX de IT9VXS:     14087.0  IT9VXS       Old Commodore 64 with RTTY int 2211Z
+DX de KI5YWP:     18121.0  JH1GEX                                      2211Z
+DX de K4VTE:      18102.1  HL2WA                                       2210Z
+DX de NP3V:       18100.5  N8UW                                        2210Z
+DX de IZ1MHY:      7019.0  OH/DL2SWW    iota eu173                     2210Z
+DX de CA3IPB:     28420.0  XE1GCF       CQ DX                          2210Z
+DX de JR6RRD:     24915.0  HI7S         FT8                            2209Z
+DX de K4TXX:      21074.0  7N4CPV                                      2209Z
+DX de SQ4O:        7133.0  HF0PAS       CQ from Arctowski (AN-010)-UP  2209Z
+DX de HK4OK:       7074.0  HJ1BNL                                      2209Z
+DX de J6/8P5KH:   18131.0  8P5KM        BB-0040 POTA                   2209Z FK68
+DX de BROKEN: not-a-frequency  XX9XX   garbage 99Z

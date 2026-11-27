@@ -1,0 +1,40 @@
+# TerraCron with Docker Compose. Run it from an unpacked release (docs/INSTALL.md):
+#   docker compose up -d
+# then open http://<this machine>:8080/
+#
+# SECURITY (read SECURITY.md): TerraCron has no login. Settings can be changed by any client that
+# nginx sees coming from a private address, and through Docker's port publishing every client can
+# look like one. Keep this port on your own home or office network: never forward it from your
+# router, never run it on a machine with a public address. To use it on this machine only, set
+# TERRACRON_BIND=127.0.0.1. On a network you share with others, also set TERRACRON_WRITE_TOKEN.
+#
+# Settings go in a file named .env next to this one (all optional):
+#   TERRACRON_PORT=8080              the port on this machine
+#   TERRACRON_BIND=0.0.0.0           the address it listens on (127.0.0.1 = this machine only)
+#   TERRACRON_WRITE_TOKEN=           a shared secret needed to change settings (16+ characters;
+#                                    make one with: openssl rand -hex 24)
+#   TERRACRON_CONTACT=               an e-mail address or URL for the User-Agent some data sources ask for
+#   TZ=UTC                           the container's time zone (the map has its own time-zone setting)
+services:
+  terracron:
+    build: .
+    image: terracron:local
+    container_name: terracron
+    restart: unless-stopped
+    ports:
+      - "${TERRACRON_BIND:-0.0.0.0}:${TERRACRON_PORT:-8080}:80"
+    environment:
+      TERRACRON_WRITE_TOKEN: "${TERRACRON_WRITE_TOKEN:-}"
+      TERRACRON_CONTACT: "${TERRACRON_CONTACT:-}"
+      TZ: "${TZ:-UTC}"
+    volumes:
+      - terracron-data:/var/lib/terracron
+      - terracron-layers:/srv/terracron/www/layers
+    # the engine's numeric work fits in this; raise it if heavy layers restart the container
+    mem_limit: 3g
+    security_opt:
+      - no-new-privileges:true
+
+volumes:
+  terracron-data:
+  terracron-layers:

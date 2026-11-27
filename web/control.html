@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraCron Settings</title>
+<style>
+  :root { --bg: #f3f5f8; --card: #fdfdfe; --fg: #15191f; --dim: #5b6573; --line: #dde2e8; --accent: #b7791f; --accent-text: #8a5a12;
+    --on: #2f855a; --warn: #c05621; --bad: #b42318; --navsel: #fff4dc; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #0c1117; --card: #141b24; --fg: #e8edf3; --dim: #93a3b5; --line: #243040; --accent: #f0b429;
+    --accent-text: #f0b429; --on: #48bb78; --warn: #f6ad55; --bad: #ff7a70; --navsel: #2a2415; } }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; }
+  a { color: var(--accent-text); }
+  :focus-visible { outline: 2px solid var(--accent-text); outline-offset: 2px; }
+  header { position: sticky; top: 0; z-index: 3; background: var(--card); border-bottom: 1px solid var(--line);
+    padding: 10px 20px; display: flex; gap: 10px 14px; align-items: center; flex-wrap: wrap; }
+  header h1 { font-size: 19px; margin: 0; }
+  header .disp { display: inline-flex; gap: 6px; align-items: center; color: var(--dim); }
+  #display { font-weight: 700; color: var(--fg); }
+  header .grow { flex: 1 1 auto; }
+  #search { width: 280px; max-width: 100%; }
+  /* save state: always visible, always names the display being edited */
+  #status { display: inline-flex; align-items: center; gap: 8px; padding: 5px 12px; border-radius: 999px; font-size: 13px;
+    border: 1px solid var(--line); color: var(--dim); background: var(--bg); max-width: 100%; }
+  #status.ok { color: var(--on); border-color: var(--on); }
+  #status.bad { color: var(--bad); border-color: var(--bad); }
+  #status button { font-size: 12px; padding: 2px 10px; border-color: var(--bad); color: var(--bad); background: transparent; }
+  #status.ok button { border-color: var(--on); color: var(--on); }                 /* Undo after a removal */
+  #tokenbox { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: rgba(0,0,0,.55); }
+  #tokenbox form { display: flex; flex-wrap: wrap; gap: 8px; max-width: 360px; padding: 16px; border-radius: 10px; background: var(--card, #222); }
+  #tokenbox p { margin: 0; flex-basis: 100%; font-size: 13px; }
+  #tokenbox input { flex: 1 1 100%; }
+  .layout { display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 20px; max-width: 1500px; margin: 0 auto; padding: 16px 20px 80px; }
+  nav { position: sticky; top: 72px; align-self: start; max-height: calc(100vh - 86px); overflow: auto; }
+  nav a { display: block; padding: 6px 10px; border-radius: 6px; color: var(--fg); text-decoration: none; font-size: 14px; }
+  nav a.sub { padding-left: 22px; color: var(--dim); font-size: 13px; }
+  nav a.cur { background: var(--navsel); font-weight: 700; }
+  nav a.empty { opacity: 0.35; }
+  #empty { padding: 40px 16px; text-align: center; color: var(--dim); }
+  #empty button { margin-left: 8px; }
+  section.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; margin: 0 0 16px; scroll-margin-top: 80px;
+    overflow: hidden; container: card / inline-size; }
+  section.card > h2 { font-size: 17px; font-weight: 650; letter-spacing: -0.01em; margin: 0; padding: 12px 16px; border-bottom: 1px solid var(--line);
+    display: flex; gap: 10px; align-items: baseline; }
+  section.card > h2 small { color: var(--dim); font-weight: 400; font-size: 13px; letter-spacing: 0; }
+  /* rows: two columns only when each gets 520 px; a row decides by its own width
+     whether its controls sit beside the label or wrap under it */
+  .rows { display: grid; grid-template-columns: repeat(auto-fill, minmax(520px, 1fr)); }
+  @container card (min-width: 1040px) {       /* a 1 px seam between the two columns */
+    .rows { background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat; }
+    details.look > .rows { background: linear-gradient(var(--line), var(--line)) 50% 0 / 1px 100% no-repeat, var(--bg); }
+    .row.wide, .row.style, .row.satseg { background: var(--card); }
+    details.look .row.wide, details.look .row.style, details.look .row.satseg { background: var(--bg); }
+  }
+  .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; padding: 9px 16px;
+    border-bottom: 1px solid var(--line); min-height: 50px; container-type: inline-size; }
+  .row > label { flex: 1 1 200px; min-width: 150px; }
+  .ctl { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .row > .ctl, .row > select, .row > input, .row > button { flex: 0 1 auto; min-width: 0; margin-left: auto; }
+  @container (max-width: 560px) {
+    .row > .ctl, .row > select, .row > input { flex: 1 1 100%; justify-content: flex-start; margin-left: 0; }
+    .row > input[type=text] { max-width: 100%; }
+  }
+  .row.hidden, section.card.hidden { display: none; }
+  .row.need > label { color: var(--dim); }
+  .row.need > .ctl, .row.need > select, .row.need > input, .row.need > button { opacity: .5; }   /* still works; the setting is kept */
+  .row.wide { grid-column: 1 / -1; }
+  .row.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { from { background: var(--navsel); } to { background: transparent; } }
+  .sub { display: block; color: var(--dim); font-size: 13px; }
+  .sub.need::before { content: "↳ "; opacity: .7; }
+  .sub.need.link { cursor: pointer; text-decoration: underline dotted; text-underline-offset: 3px; }
+  .sub.stale, .stale { color: var(--warn); }
+  input[type=range] { width: 150px; }
+  input[type=text], input[type=number], input[type=search], input[type=datetime-local], select {
+    font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); max-width: 100%; }
+  input.num { width: 76px; text-align: right; }
+  input[type=color] { width: 44px; height: 32px; padding: 2px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); }
+  button { font: inherit; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); cursor: pointer; }
+  button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+  button.danger { border-color: var(--bad); color: var(--bad); }
+  .unit { min-width: 26px; color: var(--dim); }
+  .inuse { color: var(--on); font-weight: 700; font-size: 13px; border: 1px solid var(--on); border-radius: 999px; padding: 2px 10px; }
+  .switch { width: 46px; height: 26px; border-radius: 13px; background: var(--line); position: relative; border: 0; padding: 0; flex: 0 0 auto; }
+  .switch::before { content: ""; position: absolute; inset: -9px -4px; }          /* 44 px tap target */
+  .switch::after { content: ""; position: absolute; top: 3px; left: 3px; width: 20px; height: 20px; border-radius: 50%; background: #fff;
+    transition: transform .15s; }
+  .switch.on { background: var(--on); }
+  .switch.on::after { transform: translateX(20px); }
+  .results button { display: block; width: 100%; text-align: left; margin-top: 6px; }
+  .row:has(> .results:empty) { display: none; }
+  #homeq { width: 280px; }
+  section.card > h2 .grow { flex: 1 1 auto; }
+  section.card > h2 button { font-size: 13px; font-weight: 400; padding: 3px 10px; }
+  /* Look sections: collapsed by default, one per card */
+  details.look { border-top: 1px solid var(--line); }
+  details.look.hidden { display: none; }
+  details.look > summary { list-style: none; cursor: pointer; padding: 10px 16px; display: flex; gap: 10px; align-items: center; font-weight: 700; }
+  details.look > summary::-webkit-details-marker { display: none; }
+  details.look > summary::before { content: "▸"; color: var(--dim); transition: transform .15s; }
+  details.look[open] > summary::before { transform: rotate(90deg); }
+  details.look > summary small { color: var(--dim); font-weight: 400; font-size: 13px; }
+  details.look > summary .grow { flex: 1 1 auto; }
+  details.look > summary button { font-size: 13px; padding: 3px 10px; }
+  details.look > .rows { background: var(--bg); }
+  .row.stack { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .row.stack > label, .row.style > label { flex: none; min-width: 0; }
+  .row.stack > .ctl { justify-content: flex-start; gap: 8px 18px; margin-left: 0; }
+  /* style rows: name on top, properties in an aligned grid below, Default pinned right */
+  .row.style { flex-direction: column; flex-wrap: nowrap; align-items: stretch; gap: 6px; }
+  .row.style > .ctl { display: grid; grid-template-columns: repeat(auto-fill, minmax(250px, 1fr)); gap: 8px 22px; justify-content: stretch;
+    align-items: end; margin-left: 0; position: relative; padding-right: 96px; }
+  .row.style > .ctl > button { position: absolute; right: 0; top: 0; }
+  .prop { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
+  .prop .plab, .plab { font-size: 13px; color: var(--dim); }
+  .prop .ctl { flex-wrap: nowrap; gap: 6px; justify-content: flex-start; }
+  .prop input[type=range] { width: 110px; }
+  label.chip { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; margin-right: 6px; cursor: pointer; }
+  button.band { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 16px; }
+  button.band.on { border-color: var(--fg); font-weight: 700; }
+  button.band .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; background: var(--c); box-shadow: 0 0 0 1px rgba(128,128,128,0.8); }
+  button.band:not(.on) .dot { background: transparent; box-shadow: inset 0 0 0 2px var(--c); }   /* off: hollow dot, text stays readable */
+  button.band:not(.on) { color: var(--dim); }
+  .sep { width: 10px; }
+  .prop input.num { width: 66px; }
+  input.num[maxlength="7"] { width: 84px; text-align: left; font-variant-numeric: tabular-nums; }
+  button[disabled] { opacity: 0.4; cursor: default; }
+  /* satellites: one row per satellite, always wrapping; its "track behind" slider moves as one piece */
+  .row.sat > label { flex: 0 0 150px; min-width: 0; }
+  .row.sat > .ctl { flex: 1 1 380px; min-width: 0; justify-content: flex-start; gap: 8px 10px; margin-left: 0; }
+  .row.sat .trail { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; white-space: nowrap; }
+  .row.sat.need > .ctl { opacity: 1; }                               /* its own on/off switch stays clear */
+  .row.sat.need label.chip, .row.sat.need .trail { opacity: .45; }
+  @container (max-width: 560px) {
+    .row.sat .trail { margin-left: 0; flex: 1 1 100%; }
+    .row.sat .trail input[type=range] { flex: 1 1 120px; width: auto; }
+  }
+  /* satellite Look: one satellite at a time */
+  .row.satseg { justify-content: flex-start; gap: 6px; flex-wrap: wrap; }
+  .row.satseg > label { flex: 0 0 auto; min-width: 0; margin-right: 6px; }
+  .row.satseg .segs { display: flex; flex-wrap: wrap; gap: 6px; }
+  .row.satseg .segs button { border-radius: 999px; padding: 5px 12px; display: inline-flex; gap: 8px; align-items: center; }
+  .row.satseg .segs button.cur { background: var(--card); border-color: var(--fg); font-weight: 700; }
+  .row.satseg .segs .dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 1px rgba(128,128,128,.8); }
+  .row.satseg > .copy { margin-left: auto; }
+  @media (max-width: 860px) {
+    header { padding: 8px 12px; gap: 8px 10px; }
+    header h1 { font-size: 17px; }
+    header .disp { margin-left: auto; font-size: 14px; }
+    #search { order: 5; width: 100%; }
+    #export, header .grow, header a { display: none; }                     /* in the System card */
+    #status { position: fixed; left: 12px; right: 12px; bottom: 12px; z-index: 5; justify-content: space-between; padding: 9px 14px;
+      border-radius: 10px; background: var(--fg); color: var(--bg); border: 0; box-shadow: 0 6px 20px -8px rgba(20,30,50,.45), 0 1px 2px rgba(20,30,50,.2); }
+    #status.ok { background: var(--on); color: #fff; }
+    #status.quiet { opacity: 0; pointer-events: none; transition: opacity .4s; }      /* the toast leaves after a few seconds */
+    #status.bad { background: var(--bad); color: #fff; }
+    #status button, #status.ok button { color: #fff; border-color: #fff; }
+    .layout { grid-template-columns: 1fr; padding: 10px 12px 72px; }
+    nav { position: sticky; top: var(--hdr, 92px); z-index: 2; max-height: none; display: flex; gap: 4px; overflow-x: auto; white-space: nowrap;
+      background: var(--bg); margin: 0 -12px; padding: 6px 12px; }
+    nav a { flex: 0 0 auto; }
+    nav a.sub { padding-left: 10px; }
+    section.card { scroll-margin-top: 140px; }
+    .rows { grid-template-columns: 1fr; }
+    input[type=range] { flex: 1 1 140px; width: auto; max-width: 320px; }
+    /* phones: iOS zooms into any field under 16 px on focus; 44 px is the smallest reliable tap target.
+       Buttons, fields and inline-flex chips centre their content vertically on their own; the switch keeps
+       its drawn size (its ::before already pads the tap area to 44 px) */
+    input, input[type=text], input[type=number], input[type=search], input[type=datetime-local], select, textarea { font-size: 16px; }  /* outranks the base field rule */
+    button:not(.switch), input:not([type=range]):not([type=checkbox]):not([type=radio]), select, label.chip, button.band,
+      section.card > h2 button, details.look > summary button { min-height: 44px; }
+    details.look > summary { min-height: 44px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>TerraCron settings</h1>
+  <label class="disp">Display <select id="display"></select></label>
+  <input id="search" type="search" placeholder="Find a setting…   ( / )" autocomplete="off">
+  <span id="status" role="status">connecting…</span>
+  <button id="export" title="Download this display's settings, the site settings and profiles as JSON">Export</button>
+  <span class="grow"></span>
+  <a href="./" id="maplink">Open the map</a>
+</header>
+<div class="layout">
+  <nav id="nav"></nav>
+  <main id="main"></main>
+</div>
+<script src="ids.js"></script>
+<script src="styles.js"></script>
+<script src="schema.js"></script>
+<script src="common.js"></script>
+<script src="control.js"></script>
+</body>
+</html>

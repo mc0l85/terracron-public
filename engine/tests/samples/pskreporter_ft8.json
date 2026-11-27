@@ -1,0 +1,725 @@
+{
+ "source": "mqtt.pskreporter.info topic pskr/filter/v2/+/FT8/#, recorded 2026-09-23 (every 50th message)",
+ "messages": [
+  {
+   "topic": "pskr/filter/v2/15m/FT8/KO4AYE/ON5KQ/FM18/JO10/291/209",
+   "payload": {
+    "sq": 73046913493,
+    "f": 21075340,
+    "md": "FT8",
+    "rp": null,
+    "t": 1790201940,
+    "t_tx": 1790201925,
+    "sc": "KO4AYE",
+    "sl": "FM18DK",
+    "rc": "ON5KQ",
+    "rl": "JO10os38",
+    "sa": 291,
+    "ra": 209,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/160m/FT8/IT9VCE/ON5KQ/JM77/JO10/248/209",
+   "payload": {
+    "sq": 73046913543,
+    "f": 1842540,
+    "md": "FT8",
+    "rp": null,
+    "t": 1790202015,
+    "t_tx": 1790202000,
+    "sc": "IT9VCE",
+    "sl": "JM77lv40",
+    "rc": "ON5KQ",
+    "rl": "JO10os38",
+    "sa": 248,
+    "ra": 209,
+    "b": "160m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/PD7LJ/ON5KQ/JO21/JO10/263/209",
+   "payload": {
+    "sq": 73046913593,
+    "f": 7074678,
+    "md": "FT8",
+    "rp": null,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "PD7LJ",
+    "sl": "JO21RV",
+    "rc": "ON5KQ",
+    "rl": "JO10os38",
+    "sa": 263,
+    "ra": 209,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/VE3EY/AI4UC.T/FN03/FM19/1/291",
+   "payload": {
+    "sq": 73046913643,
+    "f": 14076070,
+    "md": "FT8",
+    "rp": -14,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "VE3EY",
+    "sl": "FN03fq20",
+    "rc": "AI4UC/T",
+    "rl": "FM19EC",
+    "sa": 1,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC5RCT/AI4UC.T/EM34/FM19/291/291",
+   "payload": {
+    "sq": 73046913695,
+    "f": 14075245,
+    "md": "FT8",
+    "rp": 1,
+    "t": 1790202090,
+    "t_tx": 1790202075,
+    "sc": "KC5RCT",
+    "sl": "EM34OK",
+    "rc": "AI4UC/T",
+    "rl": "FM19EC",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/HA3FMR/BI1MCZ/JN97/ON80/239/318",
+   "payload": {
+    "sq": 73046913755,
+    "f": 14075625,
+    "md": "FT8",
+    "rp": -12,
+    "t": 1790202030,
+    "t_tx": 1790202015,
+    "sc": "HA3FMR",
+    "sl": "JN97KO",
+    "rc": "BI1MCZ",
+    "rl": "ON80",
+    "sa": 239,
+    "ra": 318,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KB8WNF/WB0IWG/EN72/EN06/291/291",
+   "payload": {
+    "sq": 73046913817,
+    "f": 14074672,
+    "md": "FT8",
+    "rp": -7,
+    "t": 1790202045,
+    "t_tx": 1790202030,
+    "sc": "KB8WNF",
+    "sl": "EN72uq63",
+    "rc": "WB0IWG",
+    "rl": "EN06pi46",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC5RCT/KK7IJA/EM34/DN43/291/291",
+   "payload": {
+    "sq": 73046913867,
+    "f": 14075260,
+    "md": "FT8",
+    "rp": -4,
+    "t": 1790202087,
+    "t_tx": 1790202087,
+    "sc": "KC5RCT",
+    "sl": "EM34OK",
+    "rc": "KK7IJA",
+    "rl": "DN43AM",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/ON5WR/K1DLP/JO20/FN44/209/291",
+   "payload": {
+    "sq": 73046913919,
+    "f": 14075596,
+    "md": "FT8",
+    "rp": -4,
+    "t": 1790201864,
+    "t_tx": 1790201864,
+    "sc": "ON5WR",
+    "sl": "JO20",
+    "rc": "K1DLP",
+    "rl": "FN44WF",
+    "sa": 209,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC3PWL/WB8TDG/FM29/EM89/291/291",
+   "payload": {
+    "sq": 73046913969,
+    "f": 14075861,
+    "md": "FT8",
+    "rp": -24,
+    "t": 1790202060,
+    "t_tx": 1790202045,
+    "sc": "KC3PWL",
+    "sl": "FM29CM",
+    "rc": "WB8TDG",
+    "rl": "EM89bt81di",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/PY1GB/JI1AVY/GG98/QM06/108/339",
+   "payload": {
+    "sq": 73046914020,
+    "f": 14074996,
+    "md": "FT8",
+    "rp": -7,
+    "t": 1790202090,
+    "t_tx": 1790202075,
+    "sc": "PY1GB",
+    "sl": "GG98HG",
+    "rc": "JI1AVY",
+    "rl": "QM06DC",
+    "sa": 108,
+    "ra": 339,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/SP9EVL/TF8KW/JO90/HP84/269/242",
+   "payload": {
+    "sq": 73046914070,
+    "f": 7074511,
+    "md": "FT8",
+    "rp": -11,
+    "t": 1790202011,
+    "t_tx": 1790202011,
+    "sc": "SP9EVL",
+    "sl": "JO90XB",
+    "rc": "TF8KW",
+    "rl": "HP84RA",
+    "sa": 269,
+    "ra": 242,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/WF2A/JM3OCJ/CN87/PM74/291/339",
+   "payload": {
+    "sq": 73046914120,
+    "f": 21075139,
+    "md": "FT8",
+    "rp": -6,
+    "t": 1790201983,
+    "t_tx": 1790201983,
+    "sc": "WF2A",
+    "sl": "CN87",
+    "rc": "JM3OCJ",
+    "rl": "PM74ht",
+    "sa": 291,
+    "ra": 339,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KB1HKN/NX1W/FN42/FN42/291/291",
+   "payload": {
+    "sq": 73046914170,
+    "f": 14075360,
+    "md": "FT8",
+    "rp": -15,
+    "t": 1790202057,
+    "t_tx": 1790202057,
+    "sc": "KB1HKN",
+    "sl": "FN42FJ",
+    "rc": "NX1W",
+    "rl": "FN42ER",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/JA6WHC.P/JR4KCC/PM53/PM64/339/339",
+   "payload": {
+    "sq": 73046914227,
+    "f": 7076546,
+    "md": "FT8",
+    "rp": 16,
+    "t": 1790201985,
+    "t_tx": 1790201970,
+    "sc": "JA6WHC/P",
+    "sl": "PM53jv24",
+    "rc": "JR4KCC",
+    "rl": "PM64IQ",
+    "sa": 339,
+    "ra": 339,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/30m/FT8/M0OIA/VE3TXI/JO01/FN03/223/1",
+   "payload": {
+    "sq": 73046914278,
+    "f": 10137896,
+    "md": "FT8",
+    "rp": -3,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "M0OIA",
+    "sl": "JO01LM",
+    "rc": "VE3TXI",
+    "rl": "FN03KB",
+    "sa": 223,
+    "ra": 1,
+    "b": "30m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/VE3EY/KJ6LNH/FN03/CM98/1/291",
+   "payload": {
+    "sq": 73046914328,
+    "f": 14076106,
+    "md": "FT8",
+    "rp": -19,
+    "t": 1790202102,
+    "t_tx": 1790202102,
+    "sc": "VE3EY",
+    "sl": "FN03fq20",
+    "rc": "KJ6LNH",
+    "rl": "CM98AA",
+    "sa": 1,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/PY2PIC/WH6HJH-RX/GG66/DM78/108/291",
+   "payload": {
+    "sq": 73046914385,
+    "f": 21075000,
+    "md": "FT8",
+    "rp": -9,
+    "t": 1790202042,
+    "t_tx": 1790202042,
+    "sc": "PY2PIC",
+    "sl": "GG66NK",
+    "rc": "WH6HJH-RX",
+    "rl": "DM78PU",
+    "sa": 108,
+    "ra": 291,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/IZ8FWN/WH6HJH-RX/JM88/DM78/248/291",
+   "payload": {
+    "sq": 73046914437,
+    "f": 7076425,
+    "md": "FT8",
+    "rp": -13,
+    "t": 1790201939,
+    "t_tx": 1790201939,
+    "sc": "IZ8FWN",
+    "sl": "JM88gs86ag",
+    "rc": "WH6HJH-RX",
+    "rl": "DM78PU",
+    "sa": 248,
+    "ra": 291,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/SP7NC/WH6HJH-RX/JO91/DM78/269/291",
+   "payload": {
+    "sq": 73046914487,
+    "f": 7075631,
+    "md": "FT8",
+    "rp": -16,
+    "t": 1790201983,
+    "t_tx": 1790201983,
+    "sc": "SP7NC",
+    "sl": "JO91OO",
+    "rc": "WH6HJH-RX",
+    "rl": "DM78PU",
+    "sa": 269,
+    "ra": 291,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/NL5Y/WH6HJH-RX/BP50/DM78/6/291",
+   "payload": {
+    "sq": 73046914537,
+    "f": 21076462,
+    "md": "FT8",
+    "rp": -11,
+    "t": 1790202073,
+    "t_tx": 1790202073,
+    "sc": "NL5Y",
+    "sl": "BP50",
+    "rc": "WH6HJH-RX",
+    "rl": "DM78PU",
+    "sa": 6,
+    "ra": 291,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/AE4DW/WD8KPZ/EL98/DM43/291/291",
+   "payload": {
+    "sq": 73046914587,
+    "f": 14075414,
+    "md": "FT8",
+    "rp": -17,
+    "t": 1790202090,
+    "t_tx": 1790202075,
+    "sc": "AE4DW",
+    "sl": "EL98DQ",
+    "rc": "WD8KPZ",
+    "rl": "DM43AR",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/VE9ML/KF8WX/FN76/EM98/1/291",
+   "payload": {
+    "sq": 73046914638,
+    "f": 14074519,
+    "md": "FT8",
+    "rp": -10,
+    "t": 1790202103,
+    "t_tx": 1790202103,
+    "sc": "VE9ML",
+    "sl": "FN76OE",
+    "rc": "KF8WX",
+    "rl": "EM98ak",
+    "sa": 1,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/17m/FT8/KB8OTK/HB9CQK/EN90/JN47/291/287",
+   "payload": {
+    "sq": 73046914688,
+    "f": 18101420,
+    "md": "FT8",
+    "rp": -18,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "KB8OTK",
+    "sl": "EN90RX",
+    "rc": "HB9CQK",
+    "rl": "JN47GA",
+    "sa": 291,
+    "ra": 287,
+    "b": "17m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC5RCT/K5DVW/EM34/FM06/291/291",
+   "payload": {
+    "sq": 73046914738,
+    "f": 14075238,
+    "md": "FT8",
+    "rp": -2,
+    "t": 1790202086,
+    "t_tx": 1790202086,
+    "sc": "KC5RCT",
+    "sl": "EM34OK",
+    "rc": "K5DVW",
+    "rl": "FM06cd27hf",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/WD9HSY/JA5SUD/EN61/PM74/291/339",
+   "payload": {
+    "sq": 73046914788,
+    "f": 21075479,
+    "md": "FT8",
+    "rp": -18,
+    "t": 1790201864,
+    "t_tx": 1790201864,
+    "sc": "WD9HSY",
+    "sl": "EN61BL",
+    "rc": "JA5SUD",
+    "rl": "PM74bh",
+    "sa": 291,
+    "ra": 339,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/DM4GG/AF7NX/JO40/CN84/230/291",
+   "payload": {
+    "sq": 73046914843,
+    "f": 14076839,
+    "md": "FT8",
+    "rp": -17,
+    "t": 1790202087,
+    "t_tx": 1790202072,
+    "sc": "DM4GG",
+    "sl": "JO40IH",
+    "rc": "AF7NX",
+    "rl": "CN84KB",
+    "sa": 230,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/160m/FT8/IZ6KPR/EI4DQ/JN63/IO51/248/245",
+   "payload": {
+    "sq": 73046914895,
+    "f": 1842303,
+    "md": "FT8",
+    "rp": -15,
+    "t": 1790202058,
+    "t_tx": 1790202058,
+    "sc": "IZ6KPR",
+    "sl": "JN63bn",
+    "rc": "EI4DQ",
+    "rl": "IO51wu18",
+    "sa": 248,
+    "ra": 245,
+    "b": "160m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC5RCT/W3FOX/EM34/FM19/291/291",
+   "payload": {
+    "sq": 73046914956,
+    "f": 14075263,
+    "md": "FT8",
+    "rp": -12,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "KC5RCT",
+    "sl": "EM34OK",
+    "rc": "W3FOX",
+    "rl": "FM19SB",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/JN6III/KH6DC/PM53/BL11/339/110",
+   "payload": {
+    "sq": 73046915006,
+    "f": 21076114,
+    "md": "FT8",
+    "rp": -19,
+    "t": 1790202060,
+    "t_tx": 1790202045,
+    "sc": "JN6III",
+    "sl": "PM53gj",
+    "rc": "KH6DC",
+    "rl": "BL11AL",
+    "sa": 339,
+    "ra": 110,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/AC9XW/KM4S/EN53/EM95/291/291",
+   "payload": {
+    "sq": 73046915056,
+    "f": 14076048,
+    "md": "FT8",
+    "rp": 16,
+    "t": 1790202075,
+    "t_tx": 1790202060,
+    "sc": "AC9XW",
+    "sl": "EN53OU",
+    "rc": "KM4S",
+    "rl": "EM95QF",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/K5UF/WZ6L/EM54/CM87/291/291",
+   "payload": {
+    "sq": 73046915106,
+    "f": 14075504,
+    "md": "FT8",
+    "rp": 3,
+    "t": 1790202101,
+    "t_tx": 1790202101,
+    "sc": "K5UF",
+    "sl": "EM54VM",
+    "rc": "WZ6L",
+    "rl": "CM87XX",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/F4EGM/AC4MG/JN29/EM73/227/291",
+   "payload": {
+    "sq": 73046915156,
+    "f": 21075776,
+    "md": "FT8",
+    "rp": -24,
+    "t": 1790202059,
+    "t_tx": 1790202059,
+    "sc": "F4EGM",
+    "sl": "JN29hn",
+    "rc": "AC4MG",
+    "rl": "EM73PL",
+    "sa": 227,
+    "ra": 291,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/40m/FT8/DF9DL/WB2REM/JO30/EL97/230/291",
+   "payload": {
+    "sq": 73046915207,
+    "f": 7074940,
+    "md": "FT8",
+    "rp": -15,
+    "t": 1790202104,
+    "t_tx": 1790202104,
+    "sc": "DF9DL",
+    "sl": "JO30",
+    "rc": "WB2REM",
+    "rl": "EL97ui40jw",
+    "sa": 230,
+    "ra": 291,
+    "b": "40m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/N1USH/KM4RL/FN43/EL88/291/291",
+   "payload": {
+    "sq": 73046915261,
+    "f": 21075652,
+    "md": "FT8",
+    "rp": -7,
+    "t": 1790202090,
+    "t_tx": 1790202075,
+    "sc": "N1USH",
+    "sl": "FN43JB",
+    "rc": "KM4RL",
+    "rl": "EL88TR",
+    "sa": 291,
+    "ra": 291,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/DL8SBD/DC4HP-1/JN49/JO43/230/230",
+   "payload": {
+    "sq": 73046915318,
+    "f": 14074840,
+    "md": "FT8",
+    "rp": -16,
+    "t": 1790202090,
+    "t_tx": 1790202075,
+    "sc": "DL8SBD",
+    "sl": "JN49OD",
+    "rc": "DC4HP-1",
+    "rl": "JO43kb",
+    "sa": 230,
+    "ra": 230,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/15m/FT8/K2BAG/CT1BZG/DM33/IN51/291/272",
+   "payload": {
+    "sq": 73046915377,
+    "f": 21075905,
+    "md": "FT8",
+    "rp": -3,
+    "t": 1790202030,
+    "t_tx": 1790202015,
+    "sc": "K2BAG",
+    "sl": "DM33XP",
+    "rc": "CT1BZG",
+    "rl": "IN51RE",
+    "sa": 291,
+    "ra": 272,
+    "b": "15m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/N4DWD/W0QL/EM86/DM79/291/291",
+   "payload": {
+    "sq": 73046915428,
+    "f": 14075791,
+    "md": "FT8",
+    "rp": -8,
+    "t": 1790202030,
+    "t_tx": 1790202015,
+    "sc": "N4DWD",
+    "sl": "EM86ux55",
+    "rc": "W0QL",
+    "rl": "DM79os",
+    "sa": 291,
+    "ra": 291,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/KC3UUV/SM0HXM.X/FM19/JO89/291/284",
+   "payload": {
+    "sq": 73046915478,
+    "f": 14074297,
+    "md": "FT8",
+    "rp": -11,
+    "t": 1790202030,
+    "t_tx": 1790202015,
+    "sc": "KC3UUV",
+    "sl": "FM19JW",
+    "rc": "SM0HXM/X",
+    "rl": "JO89tf",
+    "sa": 291,
+    "ra": 284,
+    "b": "20m"
+   }
+  },
+  {
+   "topic": "pskr/filter/v2/20m/FT8/VA3TS/ON5RZ/EN94/JO21/1/209",
+   "payload": {
+    "sq": 73046915529,
+    "f": 14075878,
+    "md": "FT8",
+    "rp": -12,
+    "t": 1790202060,
+    "t_tx": 1790202045,
+    "sc": "VA3TS",
+    "sl": "EN94ko94xc",
+    "rc": "ON5RZ",
+    "rl": "JO21CE",
+    "sa": 1,
+    "ra": 209,
+    "b": "20m"
+   }
+  }
+ ]
+}

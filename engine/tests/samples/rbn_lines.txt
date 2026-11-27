@@ -1,0 +1,9 @@
+# Reverse Beacon Network telnet lines. The spots are real RBN skimmer reports recorded
+# 2026-09-23 from the POTA spot API (source RBN), laid out as telnet.reversebeacon.net:7000 sends
+# them; the CQ/BEACON type column is left blank because the recording does not carry it.
+Please enter your call:
+DX de VE6WZ-#:     14038.4  N8JMS        CW    20 dB  27 WPM        2217Z
+DX de KM3T-5-#:    14054.5  AK0A         CW    20 dB  26 WPM        2218Z
+DX de WC2L-#:      14045.5  WN7JT        CW    10 dB  27 WPM        2218Z
+DX de ND7K-#:      14059.9  WI0S         CW    19 dB  20 WPM        2218Z
+DX de KW7MM-4-#:   14058.7  W7BTR        CW    25 dB  20 WPM        2217Z

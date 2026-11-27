@@ -1,0 +1,111 @@
+:root { --fg: #f4f1e8; --dim: #b9c3cf; --accent: #ffcc55; --panel: rgba(12, 18, 28, 0.88); }
+html, body { margin: 0; height: 100%; background: #000; color: var(--fg);
+  font-family: var(--font, system-ui, sans-serif); overflow: hidden; }
+#stage { position: fixed; inset: 0; }
+#map, #anim, #overlay { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#anim { pointer-events: none; }
+body.gray #stage { filter: grayscale(1); }
+#dim { position: fixed; inset: 0; background: #000; opacity: 0; pointer-events: none; transition: opacity 3s; z-index: 5; }
+#menu { z-index: 10; }
+#banners { position: absolute; top: calc(var(--header, 5vh) + 1.5vh); left: 50%; transform: translateX(-50%);
+  display: flex; flex-direction: column; gap: 0.8vh; z-index: 4; pointer-events: none; width: 36vw; }
+.banner { zoom: var(--banner-zoom, 1); background: rgba(10, 14, 22, 0.9); border-left: 0.5vw solid #ffcc55; border-radius: 6px; padding: 1vh 1vw;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); transition: opacity 5s; }
+.banner.gone { opacity: 0; }
+.banner .b-title { font-weight: 800; font-size: 1.2vw; }
+.banner .b-body { font-size: 0.9vw; color: var(--dim); margin-top: 0.3vh; }
+.moonbox canvas { width: 5vw; height: 5vw; display: block; margin: 0.4vh auto; }
+body.kiosk, body.kiosk * { cursor: none !important; }
+.clock { position: absolute; left: 1.2vw; bottom: 1.4vh; line-height: 1.05;
+  text-shadow: 0 0 6px #000, 0 0 2px #000; font-variant-numeric: tabular-nums; pointer-events: none; }
+/* Clock & date position (S.clockPos): top sits under the time band, middle is centred on the screen edges */
+body.clock-top .clock { bottom: auto; top: calc(var(--header, 5vh) + 1.2vh); }
+body.clock-mid .clock { bottom: auto; top: 50%; transform: translateY(-50%); }
+.clock.right { left: auto; right: 1.2vw; text-align: right; }
+.clock .big { font-size: 3.1vw; font-weight: 500; color: #fff; }
+.clock .small { font-size: 2.3vw; font-weight: 500; color: #d9ccb7; }
+#credit { position: absolute; left: 50%; transform: translateX(-50%); bottom: 0.6vh; font-size: 0.8vw;
+  color: var(--dim); text-shadow: 0 0 4px #000; pointer-events: none;
+  visibility: hidden; }   /* its text and style are drawn into the map canvas, under the layers (app.js drawCredit) */
+#stale-marks { position: absolute; left: 50%; transform: translateX(-50%); top: calc(var(--header, 5vh) + 0.8vh); display: flex; gap: 1.2vw;
+  font-size: 0.75vw; color: #ffb089; text-shadow: 0 0 4px #000, 0 0 2px #000; white-space: nowrap; pointer-events: none; }
+#stale-marks .stale-mark { background: rgba(8, 12, 20, 0.7); border: 1px solid rgba(255, 176, 137, 0.35); border-radius: 4px; padding: 0.2vh 0.6vw; }
+#hint { position: absolute; right: 1vw; top: 5.4vh; font-size: 0.9vw; color: var(--dim); opacity: 0.8;
+  text-shadow: 0 0 4px #000; transition: opacity 2s; pointer-events: none; }
+#hint.gone { opacity: 0; }
+kbd { border: 1px solid var(--dim); border-radius: 3px; padding: 0 0.3em; }
+#menu { position: fixed; left: 3vw; top: 10vh; min-width: 30vw; max-height: 74vh; overflow: auto;   /* ends above the clocks */
+  background: rgba(8, 12, 20, 0.95); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 10px;
+  padding: 1.2vh 1.2vw; font-size: 1.25vw; box-shadow: 0 10px 40px rgba(0, 0, 0, 0.6); }
+.menu-title { font-weight: 700; font-size: 1.4vw; margin-bottom: 0.8vh; }
+.menu-keys { font-weight: 400; font-size: 0.8vw; color: var(--dim); margin-left: 0.8vw; }
+#menu ul { list-style: none; margin: 0; padding: 0; }
+#menu li { display: flex; justify-content: space-between; gap: 2vw; padding: 0.55vh 0.6vw; border-radius: 6px; cursor: pointer; }
+#menu li.section { color: var(--accent); font-size: 0.95vw; text-transform: uppercase; letter-spacing: 0.08em;
+  cursor: default; padding-top: 1.2vh; }
+#menu li.sel { background: rgba(255, 204, 85, 0.22); outline: 1px solid rgba(255, 204, 85, 0.6); }
+#menu .val { color: #fff; font-weight: 600; }
+#menu li.need > span:first-child, #menu li.need .val { opacity: 0.55; }
+#menu li.info { font-size: 0.8em; color: var(--accent); cursor: default; word-break: break-all; padding-top: 0; }
+#menu-qr { float: right; width: 7.5vw; margin: 0 0 0.6vh 1vw; background: #fff; border-radius: 6px; }
+#menu-qr svg { display: block; width: 100%; height: auto; }
+#menu li.need small { display: block; font-size: 0.7em; color: #ffb366; opacity: 1; }
+#menu .val::before { content: "‹ "; color: var(--dim); }
+#menu .val::after { content: " ›"; color: var(--dim); }
+.menu-foot { margin-top: 1vh; font-size: 0.8vw; color: var(--dim); }
+#error { position: fixed; inset: 30vh 20vw auto; background: #400; padding: 2vh 2vw; border-radius: 8px; font-size: 1.2vw; }
+
+/* data-layer legends and panels */
+.legends { position: absolute; left: 0.8vw; top: calc(var(--header, 5vh) + 2vh); bottom: 12vh; display: flex; flex-direction: column;
+  flex-wrap: wrap; align-content: flex-start; gap: 1vh 0.6vw; pointer-events: none; font-size: 0.78vw; }
+/* the legends keep clear of the clocks (--clock-h is set by app.js syncClockBox) */
+body.clock-top .legends { top: calc(var(--header, 5vh) + 2vh + var(--clock-h, 9vw)); bottom: 5vh; }
+body.clock-mid .legends { bottom: calc(50% + var(--clock-h, 9vw) / 2 + 1.5vh); }
+body.clock-top #hint { right: 50%; transform: translateX(50%); }
+.legends.right { left: auto; right: 0.8vw; align-content: flex-end; }
+.legend { zoom: var(--legend-zoom, 1); background: rgba(8, 12, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); border-radius: 6px;
+  padding: 0.6vh 0.5vw; color: var(--fg); text-shadow: 0 0 3px #000; max-width: 17vw; }
+.lg-head { display: flex; flex-direction: column; margin-bottom: 0.5vh; }
+.lg-title { font-weight: 700; font-size: 0.85vw; }
+.lg-age { font-size: 0.65vw; color: var(--dim); }
+.lg-age.stale { color: #ff9a6a; font-weight: 700; }
+.lg-age.late { color: #ffd27a; }
+.lg-body { position: relative; display: flex; height: 22vh; }
+.lg-bar { width: 0.9vw; border-radius: 3px; border: 1px solid rgba(255, 255, 255, 0.25); }
+.lg-ticks { position: relative; width: 3.4vw; margin-left: 0.35vw; }
+.lg-ticks span { position: absolute; left: 0; transform: translateY(50%); white-space: nowrap; font-size: 0.7vw; }
+.lg-unit { font-size: 0.7vw; color: var(--dim); margin-top: 0.3vh; }
+.lg-swatch { display: flex; align-items: center; gap: 0.4vw; font-size: 0.72vw; }
+.lg-swatch .dot { width: 0.8vw; height: 0.8vw; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.5); }
+.legend.panel table { border-collapse: collapse; font-size: 0.74vw; }
+.legend.panel td { padding: 0.05vh 0.3vw 0.05vh 0; white-space: nowrap; color: var(--dim); }
+.legend.panel td.v { color: #fff; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
+.qrow { display: flex; gap: 0.4vw; align-items: baseline; border-top: 1px solid rgba(255, 255, 255, 0.08); padding: 0.25vh 0; }
+.qmag { font-weight: 700; color: var(--accent); min-width: 1.8vw; font-variant-numeric: tabular-nums; }
+.qtxt { display: flex; flex-direction: column; font-size: 0.7vw; }
+.qtime { color: var(--dim); font-size: 0.62vw; }
+.legend .aurora { display: flex; gap: 0.3vw; margin-top: 0.6vh; }
+.legend .aurora img { width: 6.2vw; border-radius: 4px; }
+/* the active-layers readout (layers.js renderActiveLayers, S.activeLayers "corner"): lighter than a legend, no box;
+   the last item of the right legend column, margin-top: auto puts it at the column's foot, just above the clock */
+#active-layers { margin-top: auto; display: flex; flex-direction: column; align-items: flex-end; gap: 0.25vh; font-size: 0.85vw; line-height: 1.25;
+  color: var(--fg); text-shadow: 0 0 4px #000; white-space: nowrap; }
+#active-layers[hidden] { display: none; }
+#active-layers .al-base { color: var(--dim); }
+#active-layers .stale { color: #ff9a6a; font-weight: 700; }
+#pip { position: absolute; right: 1vw; bottom: 12vh; width: 26vw; z-index: 3; pointer-events: none; }
+#pip iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 1px solid rgba(255,255,255,0.25);
+  border-radius: 8px; background: #000; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+#pip .pip-note { position: absolute; left: 0.6vw; bottom: 0.6vw; background: rgba(8, 12, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px; padding: 0.2em 0.6em; color: var(--fg); font-size: max(10px, 0.7vw); line-height: 1.3; text-shadow: 0 0 3px #000; white-space: nowrap; }
+
+/* Mechanical display mode (app.js, S.displayMode "mechanical"): a strip of film. The film, perforations and gate corners are painted
+   into the overlay canvas; the margin's instruments have their own canvas, created by the script. */
+body.mech { background: #0e0c0a; }
+#mechcv { position: absolute; pointer-events: none; display: none; }
+body.mech #mechcv { display: block; }
+body.mech .clock { visibility: hidden; }          /* the odometers replace the clocks (their boxes still place the legends) */
+/* legends, panels and the hint stay inside the map, not on the film beside it */
+body.mech .legends { left: calc(var(--map-x) + 0.8vw + 5.5vh); top: calc(var(--map-y) + 1.5vh); bottom: calc(100vh - var(--map-y) - var(--map-h) + 1.5vh); }
+body.mech .legends.right { left: auto; right: calc(100vw - var(--map-x) - var(--map-w) + 0.8vw + 5.5vh); }
+body.mech #hint { top: calc(var(--map-y) + 0.8vh); right: calc(100vw - var(--map-x) - var(--map-w) + 1vw + 5.5vh); }

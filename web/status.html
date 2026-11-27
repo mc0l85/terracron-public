@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraCron Layer Status</title>
+<style>
+  :root { --bg: #0b1017; --fg: #e8edf3; --dim: #93a3b5; --ok: #3ecf6e; --warn: #ffb347; --bad: #ff5d5d; --line: #1e2a38; }
+  body { margin: 0; background: var(--bg); color: var(--fg); font: 15px/1.4 system-ui, sans-serif; padding: 16px; }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  .sub { color: var(--dim); margin-bottom: 14px; }
+  .wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; min-width: 760px; }
+  th, td { text-align: left; padding: 7px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--dim); font-weight: 600; font-size: 13px; }
+  td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .pill { display: inline-block; padding: 1px 8px; border-radius: 10px; font-weight: 700; font-size: 12px; }
+  .OK { background: rgba(62, 207, 110, .15); color: var(--ok); }
+  .LATE { background: rgba(255, 179, 71, .15); color: var(--warn); }       /* the source is late publishing */
+  .STALE { background: rgba(255, 93, 93, .15); color: var(--bad); }       /* the engine failed to keep it fresh */
+  .ERROR, .DOWN { background: rgba(255, 93, 93, .15); color: var(--bad); }
+  .PARTIAL { background: rgba(255, 179, 71, .15); color: var(--warn); }   /* up to date, but part of the update failed (see Detail) */
+  .IDLE { background: rgba(160, 160, 170, .15); color: var(--muted, #9aa0a6); }
+  .err { color: var(--bad); font-size: 13px; }
+  .note { color: var(--dim); font-size: 13px; }
+  .soak { margin-top: 6px; }
+  a { color: #8cc4ff; }
+</style>
+</head>
+<body>
+<h1>TerraCron layer status</h1>
+<div class="sub" id="sub">loading…</div>
+<div class="wrap"><table>
+  <thead><tr><th>Layer</th><th>Status</th><th>Data time</th><th>Age</th><th>Overdue after</th><th>Worst in soak</th><th>Last check</th><th>Render</th><th>Detail</th></tr></thead>
+  <tbody id="rows"></tbody>
+</table></div>
+<p class="note"><b>How a layer is judged.</b> Each layer has a limit, shown in “Overdue after”: its update interval + the source's normal publishing delay + a grace. The grace is one more whole interval for feeds that update at least twice a day, and 24 hours plus one engine check interval for slower ones, so a weekly report that never came is overdue a day or so after it was due, not a week later. Within the limit: OK; ERROR = the last fetch failed (the layer keeps showing its last good data); PARTIAL = the update worked but some part of it failed (listed in Detail). Past the limit: LATE = the engine is checking on schedule and nothing failed, so the source has published nothing newer; STALE = the engine's side is at fault (a failing fetch, a failing part, or no check). Only STALE fails the soak. “Worst in soak” is the oldest each layer's data has been, as a share of its limit (100% = overdue); “retuned” means that layer's limit (or what its data time means) changed on that date: older worst figures were converted to the new limit and its late minutes started over. Refreshes every 30 s. <a href="./">Back to the map</a></p>
+<script src="status.js"></script>
+</body>
+</html>

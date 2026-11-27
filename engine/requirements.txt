@@ -1,0 +1,8 @@
+# Engine runtime (binary wheels only: pip install --only-binary=:all: -r requirements.txt)
+numpy==2.5.3; python_version >= "3.12"
+numpy==2.4.6; python_version < "3.12"      # Debian 12 (Python 3.11): numpy 2.5 needs 3.12
+pillow==12.3.0
+h5py==3.16.0
+hdf5plugin==7.1.0
+pygrib==2.1.8
+lerc==4.0.1                  # LERC tiles of the ship-traffic layer (pure Python wrapper, bundled libLerc)

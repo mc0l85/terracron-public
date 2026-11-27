@@ -1,0 +1,9 @@
+build/
+__pycache__/
+*.pyc
+.venv/
+engine/VERSION
+deploy/local.env
+addons/
+.worktrees/
+.crcheck/

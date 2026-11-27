@@ -1,0 +1,47 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TerraCron</title>
+<link rel="stylesheet" href="fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="stage">
+  <canvas id="map"></canvas>
+  <canvas id="anim"></canvas>
+  <canvas id="overlay"></canvas>
+  <div id="clock-left" class="clock"><div class="big" id="t-local"></div><div class="small" id="t-utc"></div></div>
+  <div id="clock-right" class="clock right"><div class="big" id="d-local"></div><div class="small" id="d-utc"></div></div>
+  <div id="legends-left" class="legends"></div>
+  <div id="legends-right" class="legends right"></div>
+  <div id="active-layers" hidden></div>
+  <div id="banners"></div>
+  <div id="credit"></div>
+<div id="stale-marks"></div>
+  <div id="hint">press <kbd>m</kbd> for menu</div>
+</div>
+<div id="dim"></div>
+<div id="menu" hidden>
+  <div id="menu-qr" title="Scan for all settings"></div>
+  <div class="menu-title">TerraCron <span class="menu-keys">↑↓ ←→ Enter · m closes</span></div>
+  <ul id="menu-items"></ul>
+  <div class="menu-foot" id="menu-foot"></div>
+</div>
+<div id="error" hidden></div>
+<script src="vendor/satellite.min.js"></script>
+<script src="ids.js"></script>
+<script src="styles.js"></script>
+<script src="schema.js"></script>
+<script src="common.js"></script>
+<script src="app.js"></script>
+<script src="layers.js"></script>
+<script src="anim.js"></script>
+<script src="sky.js"></script>
+<script src="live.js"></script>
+<script src="vendor/qrcode.js"></script>
+<script src="menu.js"></script>
+<script src="boot.js"></script>
+</body>
+</html>

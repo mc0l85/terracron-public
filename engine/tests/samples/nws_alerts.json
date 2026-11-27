@@ -1,0 +1,562 @@
+{
+ "type": "FeatureCollection",
+ "updated": "2026-09-23T22:18:41+00:00",
+ "features": [
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4aa5351cbe6219817e747d571064da1632ef1aa3.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -83.6,
+       36.64
+      ],
+      [
+       -83.58,
+       36.79
+      ],
+      [
+       -83.41,
+       36.79
+      ],
+      [
+       -83.19,
+       36.9
+      ],
+      [
+       -83.16,
+       36.81
+      ],
+      [
+       -83.23,
+       36.73
+      ],
+      [
+       -83.35,
+       36.7
+      ],
+      [
+       -83.37,
+       36.69
+      ],
+      [
+       -83.39,
+       36.69
+      ],
+      [
+       -83.39,
+       36.68
+      ],
+      [
+       -83.4,
+       36.68
+      ],
+      [
+       -83.42,
+       36.67
+      ],
+      [
+       -83.53,
+       36.67
+      ],
+      [
+       -83.53,
+       36.66
+      ],
+      [
+       -83.56,
+       36.65
+      ],
+      [
+       -83.58,
+       36.64
+      ],
+      [
+       -83.6,
+       36.64
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.4aa5351cbe6219817e747d571064da1632ef1aa3.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.4aa5351cbe6219817e747d571064da1632ef1aa3.001.1",
+    "areaDesc": "Bell, KY; Harlan, KY",
+    "geocode": {
+     "SAME": [
+      "021013",
+      "021095"
+     ],
+     "UGC": [
+      "KYC013",
+      "KYC095"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/KYC013",
+     "https://api.weather.gov/zones/county/KYC095"
+    ],
+    "references": [
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.7a0bfe4ea7051f6fc55ab17a2842a927ed78829b.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.7a0bfe4ea7051f6fc55ab17a2842a927ed78829b.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-09-23T16:12:00-04:00"
+     },
+     {
+      "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.cb94d3415311385eb1267f7c8eb2bd2aeb5ed5cd.001.1",
+      "identifier": "urn:oid:2.49.0.1.840.0.cb94d3415311385eb1267f7c8eb2bd2aeb5ed5cd.001.1",
+      "sender": "w-nws.webmaster@noaa.gov",
+      "sent": "2026-09-23T16:35:00-04:00"
+     }
+    ],
+    "sent": "2026-09-23T18:17:00-04:00",
+    "effective": "2026-09-23T18:17:00-04:00",
+    "onset": "2026-09-23T18:17:00-04:00",
+    "expires": "2026-09-23T19:00:00-04:00",
+    "ends": "2026-09-23T19:00:00-04:00",
+    "status": "Actual",
+    "messageType": "Update",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Immediate",
+    "event": "Flash Flood Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Jackson KY",
+    "headline": "Flash Flood Warning issued September 23 at 6:17PM EDT until September 23 at 7:00PM EDT by NWS Jackson KY",
+    "description": "At 617 PM EDT, the public reported flash flooding in Cubage Hill and\nBrownies Creek. Between 1 and 4 inches of rain have fallen.\nAdditional light rainfall is ongoing across in the warned area. Flash\nf",
+    "instruction": "Turn around, don't drown when encountering flooded roads. Most flood\ndeaths occur in vehicles.\n\nPlease report observed flooding to local emergency services or law\nenforcement and request they pass thi",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "FFSJKL"
+     ],
+     "WMOidentifier": [
+      "WGUS73 KJKL 232217"
+     ],
+     "NWSheadline": [
+      "FLASH FLOOD WARNING REMAINS IN EFFECT UNTIL 7 PM EDT THIS EVENING FOR SOUTHEASTERN BELL AND SOUTHWESTERN HARLAN COUNTIES"
+     ],
+     "flashFloodDetection": [
+      "OBSERVED"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.CON.KJKL.FF.W.0073.000000T0000Z-260923T2300Z/"
+     ],
+     "eventEndingTime": [
+      "2026-09-23T19:00:00-04:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "FFS"
+     ],
+     "NationalWeatherService": [
+      "FFW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.76f876fb82360c50ddceaebe9cf9b2cb3ef940a9.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -84.03,
+       35.9
+      ],
+      [
+       -84.04,
+       35.99
+      ],
+      [
+       -83.81,
+       36.04
+      ],
+      [
+       -83.82,
+       35.87
+      ],
+      [
+       -84.03,
+       35.9
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.76f876fb82360c50ddceaebe9cf9b2cb3ef940a9.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.76f876fb82360c50ddceaebe9cf9b2cb3ef940a9.001.1",
+    "areaDesc": "Knox",
+    "geocode": {
+     "SAME": [
+      "047093"
+     ],
+     "UGC": [
+      "TNZ069"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/TNZ069"
+    ],
+    "references": [],
+    "sent": "2026-09-23T18:16:00-04:00",
+    "effective": "2026-09-23T18:16:00-04:00",
+    "onset": "2026-09-23T18:16:00-04:00",
+    "expires": "2026-09-23T19:00:00-04:00",
+    "ends": null,
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Moderate",
+    "certainty": "Observed",
+    "urgency": "Expected",
+    "event": "Special Weather Statement",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Morristown TN",
+    "headline": "Special Weather Statement issued September 23 at 6:16PM EDT by NWS Morristown TN",
+    "description": "At 616 PM EDT, Doppler radar was tracking a strong thunderstorm over\nKnoxville, moving east at 10 mph.\n\nHAZARD...Winds in excess of 30 mph.\n\nSOURCE...Radar indicated.\n\nIMPACT...Gusty winds could knock",
+    "instruction": "If outdoors, consider seeking shelter inside a building.\n\nTorrential rainfall is also occurring with this storm and may lead to\nlocalized flooding. Do not drive your vehicle through flooded\nroadways.",
+    "response": "Execute",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "SPSMRX"
+     ],
+     "WMOidentifier": [
+      "WWUS84 KMRX 232216"
+     ],
+     "NWSheadline": [
+      "A STRONG THUNDERSTORM WILL IMPACT CENTRAL KNOX COUNTY THROUGH 700 PM EDT"
+     ],
+     "eventMotionDescription": [
+      "2026-09-23T22:16:00-00:00...storm...266DEG...10KT...35.96,-83.95"
+     ],
+     "maxWindGust": [
+      "30 MPH"
+     ],
+     "maxHailSize": [
+      "0.00"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "SPS"
+     ],
+     "NationalWeatherService": [
+      "SPS"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.866b1966e51d3dda8ee8d9b2890521c6b92d86e9.001.1",
+   "type": "Feature",
+   "geometry": {
+    "type": "Polygon",
+    "coordinates": [
+     [
+      [
+       -82.41,
+       26.35
+      ],
+      [
+       -82.36,
+       26.98
+      ],
+      [
+       -82.31,
+       26.98
+      ],
+      [
+       -82.27,
+       26.92
+      ],
+      [
+       -82.21,
+       26.97
+      ],
+      [
+       -82.01,
+       26.96
+      ],
+      [
+       -82.01,
+       26.59
+      ],
+      [
+       -81.94,
+       26.53
+      ],
+      [
+       -81.89,
+       26.52
+      ],
+      [
+       -81.87,
+       26.33
+      ],
+      [
+       -82.41,
+       26.35
+      ]
+     ]
+    ]
+   },
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.866b1966e51d3dda8ee8d9b2890521c6b92d86e9.001.1",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.866b1966e51d3dda8ee8d9b2890521c6b92d86e9.001.1",
+    "areaDesc": "Charlotte Harbor and Pine Island Sound; Coastal waters from Englewood to Tarpon Springs FL out 20 NM; Coastal waters from Bonita Beach to Englewood FL out 20 NM",
+    "geocode": {
+     "SAME": [
+      "077836",
+      "077853",
+      "077856"
+     ],
+     "UGC": [
+      "GMZ836",
+      "GMZ853",
+      "GMZ856"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/GMZ836",
+     "https://api.weather.gov/zones/forecast/GMZ853",
+     "https://api.weather.gov/zones/forecast/GMZ856"
+    ],
+    "references": [],
+    "sent": "2026-09-23T18:16:00-04:00",
+    "effective": "2026-09-23T18:16:00-04:00",
+    "onset": "2026-09-23T18:16:00-04:00",
+    "expires": "2026-09-23T19:00:00-04:00",
+    "ends": null,
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Minor",
+    "certainty": "Observed",
+    "urgency": "Expected",
+    "event": "Marine Weather Statement",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Tampa Bay Ruskin FL",
+    "headline": "Marine Weather Statement issued September 23 at 6:16PM EDT by NWS Tampa Bay Ruskin FL",
+    "description": "The areas affected include...\nCharlotte Harbor and Pine Island Sound...\nCoastal waters from Bonita Beach to Englewood FL out 20 NM...\nCoastal waters from Englewood to Tarpon Springs FL out 20 NM...\n\nA",
+    "instruction": "Mariners can expect gusty winds to around 30 knots, locally higher\nwaves, and lightning strikes. Boaters should seek safe harbor\nimmediately until this storm passes.",
+    "response": "Monitor",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "MWSTBW"
+     ],
+     "WMOidentifier": [
+      "FZUS72 KTBW 232216"
+     ],
+     "NWSheadline": [
+      "A STRONG THUNDERSTORM OVER THE WATERS"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "MWS"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.75f50c5d0e02845375244f41525c8e654c9e4758.001.2",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0.75f50c5d0e02845375244f41525c8e654c9e4758.001.2",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0.75f50c5d0e02845375244f41525c8e654c9e4758.001.2",
+    "areaDesc": "Hatteras Island",
+    "geocode": {
+     "SAME": [
+      "037055"
+     ],
+     "UGC": [
+      "NCZ205"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/forecast/NCZ205"
+    ],
+    "references": [],
+    "sent": "2026-09-23T18:18:00-04:00",
+    "effective": "2026-09-23T18:18:00-04:00",
+    "onset": "2026-09-23T18:18:00-04:00",
+    "expires": "2026-09-24T06:30:00-04:00",
+    "ends": "2026-09-25T23:00:00-04:00",
+    "status": "Actual",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Severe",
+    "certainty": "Likely",
+    "urgency": "Expected",
+    "event": "Coastal Flood Warning",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS Newport/Morehead City NC",
+    "headline": "Coastal Flood Warning issued September 23 at 6:18PM EDT until September 25 at 11:00PM EDT by NWS Newport/Morehead City NC",
+    "description": "* WHAT...For the Coastal Flood Warning, 2 to 4 feet of inundation\nabove ground level expected in low- lying areas near shorelines\nand tidal waterways. Up to 1 foot of inundation is possible for\nsound-",
+    "instruction": "Take the necessary actions to protect flood-prone property. If\ntravel is required, do not drive around barricades or through\nwater of unknown depth.\n\nSwimmers should remain out of the water due to dan",
+    "response": "Avoid",
+    "note": null,
+    "parameters": {
+     "AWIPSidentifier": [
+      "CFWMHX"
+     ],
+     "WMOidentifier": [
+      "WHUS42 KMHX 232218"
+     ],
+     "NWSheadline": [
+      "COASTAL FLOOD WARNING REMAINS IN EFFECT UNTIL 11 PM EDT FRIDAY... ...HIGH SURF ADVISORY REMAINS IN EFFECT UNTIL 8 PM EDT SATURDAY... ...BEACH HAZARDS STATEMENT REMAINS IN EFFECT UNTIL 8 PM EDT THIS EVENING... ...BEACH HAZARDS STATEMENT IN EFFECT FROM THURSDAY MORNING THROUGH THURSDAY EVENING"
+     ],
+     "BLOCKCHANNEL": [
+      "EAS",
+      "NWEM",
+      "CMAS"
+     ],
+     "EAS-ORG": [
+      "WXR"
+     ],
+     "VTEC": [
+      "/O.CON.KMHX.CF.W.0002.000000T0000Z-260926T0300Z/"
+     ],
+     "eventEndingTime": [
+      "2026-09-25T23:00:00-04:00"
+     ],
+     "expiredReferences": [
+      "w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.937ed4c337ca7463af853d2c1bd6a1f65de623c6.001.1,2026-09-23T04:48:00-04:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.3d3e3c839690debe21ae4c18ac1031d1ad43d868.001.1,2026-09-23T03:11:00-04:00 w-nws.webmaster@noaa.gov,urn:oid:2.49.0.1.840.0.cb6863eecca1480d200925ab7677336abe68afe6.001.2,2026-09-22T16:42:00-04:00"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "CFW"
+     ],
+     "NationalWeatherService": [
+      "CFW"
+     ]
+    }
+   }
+  },
+  {
+   "id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0-KEEPALIVE-40965",
+   "type": "Feature",
+   "geometry": null,
+   "properties": {
+    "@id": "https://api.weather.gov/alerts/urn:oid:2.49.0.1.840.0-KEEPALIVE-40965",
+    "@type": "wx:Alert",
+    "id": "urn:oid:2.49.0.1.840.0-KEEPALIVE-40965",
+    "areaDesc": "Montgomery",
+    "geocode": {
+     "SAME": [
+      "024031"
+     ],
+     "UGC": [
+      "MDC031"
+     ]
+    },
+    "affectedZones": [
+     "https://api.weather.gov/zones/county/MDC031"
+    ],
+    "references": [],
+    "sent": "2026-09-23T22:13:09+00:00",
+    "effective": "2026-09-23T22:13:09+00:00",
+    "onset": null,
+    "expires": "2026-09-23T22:23:09+00:00",
+    "ends": null,
+    "status": "Test",
+    "messageType": "Alert",
+    "category": "Met",
+    "severity": "Unknown",
+    "certainty": "Unknown",
+    "urgency": "Unknown",
+    "event": "Test Message",
+    "sender": "w-nws.webmaster@noaa.gov",
+    "senderName": "NWS",
+    "headline": null,
+    "description": "Monitoring message only. Please disregard.",
+    "instruction": "Monitoring message only. Please disregard.",
+    "response": "None",
+    "note": "This is only a test for monitoring of vital dissemination systems.",
+    "parameters": {
+     "AWIPSidentifier": [
+      "KEPWBC"
+     ],
+     "WMOidentifier": [
+      "NZUS91 KWBC 232213"
+     ],
+     "BLOCKCHANNEL": [
+      "CMAS",
+      "EAS",
+      "NWEM"
+     ]
+    },
+    "scope": "Public",
+    "code": "IPAWSv1.0",
+    "language": "en-US",
+    "web": "http://www.weather.gov",
+    "eventCode": {
+     "SAME": [
+      "NWS"
+     ],
+     "NationalWeatherService": [
+      "TST"
+     ]
+    }
+   }
+  }
+ ],
+ "note": "subset of api.weather.gov/alerts/active recorded 2026-09-23; descriptions truncated"
+}
