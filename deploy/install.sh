@@ -1,19 +1,27 @@
 #!/usr/bin/env bash
-# TerraCron installer: any combination of the three parts, on one machine or spread out.
+# TerraCron installer: any combination of the four parts, on one machine or spread out.
 #
 #   --engine   layer engine + live bus: fetches public data, renders the layers,
 #              and serves them over HTTP (/layers, /live, /api)
 #   --web      the map app: map, settings page, base-map pictures (over HTTP)
 #   --kiosk    this machine's screen shows the map full screen (cage + Chromium;
 #              turns the machine into a dedicated display)
-#   --all      all three: one self-contained machine, nothing else needed
+#   --stream   this machine renders one display page in a browser (Xvfb + Chromium) and sends it
+#              to YouTube as a live video stream (ffmpeg, RTMPS), 24/7. Needs a stream key
+#              in /etc/terracron/stream.env afterwards; a public stream is a public instance (NOTICE.md)
+#   --all      engine, web and kiosk: one self-contained machine, nothing else needed
+#              (--stream is never part of --all)
 #
 # Where the other parts live, when they are not on this machine:
 #   --engine-url URL   (--web without --engine) the engine machine, http://host[:port]
-#   --server URL       (--kiosk without --web) the map server the screen opens
+#   --server URL       (--kiosk or --stream without --web) the map server the screen / stream opens
 # Options:
 #   --display NAME     kiosk's display name (its own settings; default: kiosk)
 #   --port N           HTTP port for the web / engine endpoints (default: 80)
+#   --stream-display NAME       the stream's display name (its own settings; default: stream)
+#   --stream-resolution 1080|4k 1920x1080 (default, 6 Mbit/s) or 3840x2160 (20 Mbit/s)
+#   --stream-encoder auto|x264|nvenc   auto (default) tries the GPU encoder, else x264
+#   --stream-cpu-quota PCT      CPU the stream may use, e.g. 600% (default), 400%, or none
 #   --pin-archive YYYY/MM/DD   Arch: pin every package to that Arch Linux Archive date
 #   --write-allow CIDR network allowed to change settings, site and presets (repeatable).
 #                      Built in: this machine and the private ranges 10/8, 172.16/12, 192.168/16.
@@ -27,7 +35,7 @@
 # the ones already here (/etc/terracron/install.conf remembers them).
 set -euo pipefail
 
-usage() { sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
+usage() { sed -n '2,35p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 die() { echo "install.sh: $*" >&2; exit 1; }
 
 # ---- nginx helpers (functions so deploy/test-install-nginx.sh can run them on temp files)
@@ -282,8 +290,68 @@ port_taken_by_other() {   # $1 = port, $2 = the program that may hold it
   return 1
 }
 
+# ---- stream role helpers (functions so deploy/stream/test-stream.sh can run them on temp files)
+# The owner's stream settings and the stream KEY: /etc/terracron/stream.env, read by systemd
+# (EnvironmentFile= in terracron-stream.service). Created once from this template, with an EMPTY key, and
+# then never overwritten, truncated or re-moded by any install or upgrade. root:root 0600: systemd (root)
+# reads it before the service starts as its own user; no other local user can read the key from it.
+# The installer never writes, prints or logs a key.
+stream_env_template() {
+  cat <<'EOF'
+# TerraCron live stream settings, read by systemd (EnvironmentFile= in terracron-stream.service).
+# The installer created this file once and never changes it again. Edit it here, then:
+#   sudo systemctl restart terracron-stream
+# Root only (0600): this file holds your YouTube stream key. Never paste the key anywhere else.
+#
+# The stream key (YouTube Studio > Go live > Stream > Stream key). Empty = the stream does not start.
+# Only letters, digits, - . _ ; no quotes or spaces.
+TERRACRON_STREAM_KEY=
+# Everything below is optional and overrides what the installer set (--stream-... options).
+#TERRACRON_STREAM_BITRATE=6000k
+#TERRACRON_STREAM_INGEST=rtmps://a.rtmps.youtube.com/live2
+#TERRACRON_STREAM_RESOLUTION=1080
+#TERRACRON_STREAM_ENCODER=auto
+# Test without a key: record to a file instead of sending (also: sudo -u terracron-stream ... see docs/INSTALL.md)
+#TERRACRON_STREAM_OUTPUT=/var/lib/terracron-stream/test.mp4
+EOF
+}
+stream_env_file() {   # $1 = root prefix ("" on a real install); ENV_OWNER="" skips the chown (tests)
+  local d="$1/etc/terracron" f="$1/etc/terracron/stream.env" tmp
+  if [ -e "$f" ] || [ -L "$f" ]; then return 0; fi
+  install -d -m 755 "$d"
+  tmp="$(mktemp "$d/.stream.env.XXXXXX")"
+  chmod 0600 "$tmp"
+  stream_env_template > "$tmp"
+  if [ -n "${ENV_OWNER-root:root}" ]; then chown "${ENV_OWNER-root:root}" "$tmp"; fi
+  ln "$tmp" "$f" 2>/dev/null || true   # a hard link never replaces: if the file appeared meanwhile, it stays
+  rm -f "$tmp"
+}
+# The installer's own settings for the stream unit (rewritten every run; the owner's stream.env overrides them).
+stream_dropin() {   # uses SERVER STREAM_DISPLAY STREAM_RES STREAM_ENC STREAM_CPU
+  echo "[Service]"
+  echo "# Written by TerraCron deploy/install.sh. Your own settings go in /etc/terracron/stream.env, which overrides these."
+  echo "Environment=\"TERRACRON_STREAM_SERVER=$SERVER\" \"TERRACRON_STREAM_DISPLAY=$STREAM_DISPLAY\" \"TERRACRON_STREAM_RESOLUTION=$STREAM_RES\" \"TERRACRON_STREAM_ENCODER=$STREAM_ENC\""
+  case "$STREAM_CPU" in
+    none) echo "CPUQuota=" ;;
+    "") ;;
+    *) echo "CPUQuota=$STREAM_CPU" ;;
+  esac
+}
+# The Chromium package apt can install ("chromium" on Debian, "chromium-browser" on older Ubuntu).
+stream_apt_browser() {
+  local c="${APT_CACHE:-apt-cache}" p cand
+  for p in chromium chromium-browser; do
+    cand="$("$c" policy "$p" 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -1)"
+    [ -n "$cand" ] && [ "$cand" != "(none)" ] && { echo "$p"; return 0; }
+  done
+  return 1
+}
+# true when the stream key line in an env file has a value (the value is never shown)
+stream_key_set() { [ -r "$1" ] && grep -Eq '^TERRACRON_STREAM_KEY=[^[:space:]#]+' "$1"; }
+
 SRC="$(cd "$(dirname "$0")/.." && pwd)"
-ENGINE=0 WEB=0 KIOSK=0 ENGINE_URL="" SERVER="" NAME="" PORT="" PIN="" EXTRA_ALLOW="" TRUST_PROXY=""
+ENGINE=0 WEB=0 KIOSK=0 STREAM=0 ENGINE_URL="" SERVER="" NAME="" PORT="" PIN="" EXTRA_ALLOW="" TRUST_PROXY=""
+STREAM_DISPLAY="" STREAM_RES="" STREAM_ENC="" STREAM_CPU=""
 CONF=/etc/terracron/install.conf
 # earlier runs: keep their parts and settings unless this run changes them
 if [ -f "$CONF" ]; then
@@ -291,6 +359,8 @@ if [ -f "$CONF" ]; then
     case "$k" in
       engine) ENGINE=$v ;; web) WEB=$v ;; kiosk) KIOSK=$v ;; engine_url) ENGINE_URL=$v ;;
       server) SERVER=$v ;; display) NAME=$v ;; port) PORT=$v ;; write_allow) EXTRA_ALLOW=$v ;; trust_proxy) TRUST_PROXY=$v ;;
+      stream) STREAM=$v ;; stream_display) STREAM_DISPLAY=$v ;; stream_resolution) STREAM_RES=$v ;;
+      stream_encoder) STREAM_ENC=$v ;; stream_cpu) STREAM_CPU=$v ;;
     esac
   done < "$CONF"
 fi
@@ -300,11 +370,16 @@ while [ $# -gt 0 ]; do
     --engine) ENGINE=1; ASKED=1 ;;
     --web) WEB=1; ASKED=1 ;;
     --kiosk) KIOSK=1; ASKED=1 ;;
+    --stream) STREAM=1; ASKED=1 ;;
     --all) ENGINE=1 WEB=1 KIOSK=1; ASKED=1 ;;
     --engine-url) ENGINE_URL="${2:?}"; shift ;;
     --server) SERVER="${2:?}"; shift ;;
     --display) NAME="${2:?}"; shift ;;
     --port) PORT="${2:?}"; shift ;;
+    --stream-display) STREAM_DISPLAY="${2:?}"; shift ;;
+    --stream-resolution) STREAM_RES="${2:?}"; shift ;;
+    --stream-encoder) STREAM_ENC="${2:?}"; shift ;;
+    --stream-cpu-quota) STREAM_CPU="${2:?}"; shift ;;
     --pin-archive) PIN="${2:?}"; shift ;;
     --write-allow) [[ ${2:?} =~ ^[0-9A-Fa-f:.]+(/[0-9]{1,3})?$ ]] || die "--write-allow: an address or CIDR like 192.0.2.0/24"
                    case " $EXTRA_ALLOW " in *" $2 "*) ;; *) EXTRA_ALLOW="${EXTRA_ALLOW:+$EXTRA_ALLOW }$2" ;; esac; shift ;;
@@ -317,6 +392,7 @@ while [ $# -gt 0 ]; do
 done
 [ "$ASKED" = 1 ] || [ -f "$CONF" ] || usage 1
 NAME="${NAME:-kiosk}" PORT="${PORT:-80}"
+STREAM_DISPLAY="${STREAM_DISPLAY:-stream}" STREAM_RES="${STREAM_RES:-1080}" STREAM_ENC="${STREAM_ENC:-auto}" STREAM_CPU="${STREAM_CPU:-600%}"
 ENGINE_URL="${ENGINE_URL%/}" SERVER="${SERVER%/}"
 
 # ---- checks before touching anything
@@ -331,6 +407,13 @@ fi
 if [ "$KIOSK" = 1 ] && [ "$WEB" = 0 ]; then
   [[ $SERVER =~ $URL_RE ]] || die "--kiosk without --web needs --server http://map-server[:port]"
 fi
+if [ "$STREAM" = 1 ]; then
+  [[ $STREAM_DISPLAY =~ ^[a-z0-9-]{1,32}$ ]] || die "--stream-display: 1-32 of a-z 0-9 -"
+  case "$STREAM_RES" in 1080|4k) ;; *) die "--stream-resolution: 1080 or 4k" ;; esac
+  case "$STREAM_ENC" in auto|x264|nvenc) ;; *) die "--stream-encoder: auto, x264 or nvenc" ;; esac
+  [[ $STREAM_CPU =~ ^([0-9]{2,5}%|none)$ ]] || die "--stream-cpu-quota: a percentage like 600% (six cores' worth) or none"
+  [ "$WEB" = 1 ] || [[ $SERVER =~ $URL_RE ]] || die "--stream without --web needs --server http://map-server[:port]"
+fi
 [ "$WEB" = 0 ] || [ -f "$SRC/www/index.html" ] || die "no www/ next to deploy/: run from an unpacked release (deploy/make-release.sh)"
 [ "$ENGINE" = 0 ] || [ -f "$SRC/engine/terracron_engine/__main__.py" ] || die "no engine/ next to deploy/"
 FAM="$(os_family)"; OSNAME="$(os_name)"; MACHINE="$(uname -m)"
@@ -341,8 +424,8 @@ case "$FAM" in
      else die "unsupported system (${OSNAME:-unknown}): TerraCron installs on Arch Linux, Debian 12+, Ubuntu 24.04+ and Raspberry Pi OS (64-bit). On anything else, use the Docker image (docs/INSTALL.md)."; fi ;;
 esac
 [ -d /run/systemd/system ] || die "this system is not running systemd (a container, WSL1 or chroot?). The installer sets up systemd services; inside a container use the Docker image instead (docs/INSTALL.md)."
-if [ "$ENGINE" = 1 ] || [ "$KIOSK" = 1 ]; then
-  machine_64bit "$MACHINE" || die "this is a $MACHINE (32-bit) system. The engine and the kiosk need 64-bit: x86-64 or ARM64. On a Raspberry Pi (3, 4, 5, Zero 2 W) flash 'Raspberry Pi OS Lite (64-bit)' and run this again."
+if [ "$ENGINE" = 1 ] || [ "$KIOSK" = 1 ] || [ "$STREAM" = 1 ]; then
+  machine_64bit "$MACHINE" || die "this is a $MACHINE (32-bit) system. The engine, the kiosk and the stream need 64-bit: x86-64 or ARM64. On a Raspberry Pi (3, 4, 5, Zero 2 W) flash 'Raspberry Pi OS Lite (64-bit)' and run this again."
 fi
 if [ "$ENGINE" = 1 ] && [ "$PM" = apt ]; then
   PYV="$(apt-cache policy python3 2>/dev/null | sed -n 's/^ *Candidate: *//p' | head -1)"
@@ -355,7 +438,8 @@ NEED_OPT=0 NEED_SRV=0 NEED_ROOT=0
 [ "$ENGINE" = 1 ] && NEED_OPT=1200 && NEED_SRV=600
 [ "$WEB" = 1 ] && NEED_SRV=$((NEED_SRV + 400))
 [ "$KIOSK" = 1 ] && NEED_ROOT=1500
-for pair in "/opt/terracron:$NEED_OPT:the engine and its Python libraries" "/srv/terracron:$NEED_SRV:the map and its layers" "/usr:$NEED_ROOT:the kiosk's browser"; do
+[ "$STREAM" = 1 ] && NEED_ROOT=$((NEED_ROOT + 1500))
+for pair in "/opt/terracron:$NEED_OPT:the engine and its Python libraries" "/srv/terracron:$NEED_SRV:the map and its layers" "/usr:$NEED_ROOT:the browser"; do
   IFS=: read -r dir need what <<< "$pair"
   [ "$need" -gt 0 ] || continue
   have="$(free_mb "$dir")"
@@ -378,12 +462,20 @@ if [ "$ENGINE" = 1 ]; then
 fi
 [ -z "$PIN" ] || [ "$PM" = pacman ] || echo "note: --pin-archive only applies to Arch Linux; ignored on this system"
 HOSTURL="http://127.0.0.1$([ "$PORT" = 80 ] || echo ":$PORT")"
-echo "TerraCron install: engine=$ENGINE web=$WEB kiosk=$KIOSK port=$PORT on ${OSNAME:-$FAM} $MACHINE ($PM)"
+echo "TerraCron install: engine=$ENGINE web=$WEB kiosk=$KIOSK stream=$STREAM port=$PORT on ${OSNAME:-$FAM} $MACHINE ($PM)"
 
 # ---- packages
 PKGS=()
 [ "$ENGINE" = 1 ] && PKGS+=(curl) && { [ "$PM" = pacman ] && PKGS+=(python) || PKGS+=(python3 python3-venv ca-certificates); }
 { [ "$ENGINE" = 1 ] || [ "$WEB" = 1 ]; } && PKGS+=(nginx rsync curl)
+if [ "$STREAM" = 1 ]; then
+  PKGS+=(curl ffmpeg)
+  if [ "$PM" = pacman ]; then PKGS+=(xorg-server-xvfb chromium noto-fonts ttf-dejavu mesa)
+  else
+    STREAM_BROWSER_PKG="$(stream_apt_browser)" || die "apt has neither 'chromium' nor 'chromium-browser' to install. On Ubuntu enable the 'universe' component; on Debian check /etc/apt/sources.list has the main archive."
+    PKGS+=(xvfb "$STREAM_BROWSER_PKG" fonts-noto-core fonts-dejavu-core libgl1-mesa-dri ca-certificates)
+  fi
+fi
 if [ "${#PKGS[@]}" -gt 0 ]; then
   if [ "$PM" = pacman ]; then
     pacman-key --init >/dev/null 2>&1 || true
@@ -508,9 +600,36 @@ if [ "$KIOSK" = 1 ]; then
   fi
 fi
 
+# ---- stream
+if [ "$STREAM" = 1 ]; then
+  echo "== stream"
+  [ "$WEB" = 1 ] && SERVER="$HOSTURL"
+  STREAM_BIN=""
+  for b in /usr/bin/chromium /usr/bin/chromium-browser; do [ -x "$b" ] && { STREAM_BIN="$b"; break; }; done
+  [ -n "$STREAM_BIN" ] || die "the browser was installed but no chromium binary was found in /usr/bin"
+  head -c 4096 "$STREAM_BIN" 2>/dev/null | grep -aq '/snap/' && die "$STREAM_BIN starts a snap package, which a system service user cannot run. Install a non-snap Chromium (Debian's 'chromium', or Google Chrome's .deb via /usr/bin/chromium) and run this again."
+  id terracron-stream >/dev/null 2>&1 || useradd --system --home-dir /var/lib/terracron-stream --shell "$(command -v nologin || echo /bin/false)" terracron-stream
+  for g in video render; do getent group "$g" >/dev/null && usermod -aG "$g" terracron-stream; done
+  install -d -m 755 /usr/local/bin
+  install -m 755 "$SRC/deploy/stream/terracron-stream" /usr/local/bin/terracron-stream
+  install -m 644 "$SRC/deploy/stream/terracron-stream.service" /etc/systemd/system/terracron-stream.service
+  stream_env_file ""                    # the owner's key file: created on the first install only, empty key
+  install -d -m 755 /etc/systemd/system/terracron-stream.service.d
+  stream_dropin > /etc/systemd/system/terracron-stream.service.d/install.conf
+  chmod 644 /etc/systemd/system/terracron-stream.service.d/install.conf
+  if [ "$WEB" = 1 ]; then               # the map is on this machine: start the stream after it
+    printf '[Unit]\nAfter=nginx.service%s\nWants=nginx.service\n' "$([ "$ENGINE" = 1 ] && echo ' terracron-engine.service')" \
+      > /etc/systemd/system/terracron-stream.service.d/local-server.conf
+  else
+    rm -f /etc/systemd/system/terracron-stream.service.d/local-server.conf
+  fi
+  systemctl daemon-reload
+  systemctl enable terracron-stream.service >/dev/null 2>&1
+fi
+
 install -d -m 755 /etc/terracron
-printf 'engine=%s\nweb=%s\nkiosk=%s\nengine_url=%s\nserver=%s\ndisplay=%s\nport=%s\nwrite_allow=%s\ntrust_proxy=%s\n' \
-  "$ENGINE" "$WEB" "$KIOSK" "$ENGINE_URL" "$SERVER" "$NAME" "$PORT" "$EXTRA_ALLOW" "$TRUST_PROXY" > "$CONF"
+printf 'engine=%s\nweb=%s\nkiosk=%s\nengine_url=%s\nserver=%s\ndisplay=%s\nport=%s\nwrite_allow=%s\ntrust_proxy=%s\nstream=%s\nstream_display=%s\nstream_resolution=%s\nstream_encoder=%s\nstream_cpu=%s\n' \
+  "$ENGINE" "$WEB" "$KIOSK" "$ENGINE_URL" "$SERVER" "$NAME" "$PORT" "$EXTRA_ALLOW" "$TRUST_PROXY" "$STREAM" "$STREAM_DISPLAY" "$STREAM_RES" "$STREAM_ENC" "$STREAM_CPU" > "$CONF"
 
 # ---- checks: every part answers
 echo "== checks"
@@ -533,16 +652,38 @@ fi
 if [ "$KIOSK" = 1 ]; then
   CHECK="kiosk enabled at boot";         check systemctl is-enabled -q terracron-kiosk.service
 fi
+STREAM_STARTED=0
+if [ "$STREAM" = 1 ]; then
+  CHECK="stream enabled at boot";        check systemctl is-enabled -q terracron-stream.service
+  # The display needs its safe settings BEFORE the stream's browser first opens it: otherwise the page saves
+  # its own defaults, which show the home pin. Never overwrites existing settings.
+  CHECK="map server answers for the stream ($SERVER)"; check wait_url "$SERVER/api/site" 45
+  if [ "$fail" = 0 ]; then
+    CHECK="stream display '$STREAM_DISPLAY' has settings"
+    check bash -c '. "$1"; stream_seed_settings "$2" "$3" "$4"' _ "$SRC/deploy/stream/seed-settings.sh" "$SERVER" "$STREAM_DISPLAY" /etc/terracron/engine.env
+  fi
+  if [ "$fail" = 0 ] && stream_key_set /etc/terracron/stream.env; then
+    systemctl restart terracron-stream.service; STREAM_STARTED=1
+  elif [ "$fail" = 0 ]; then
+    systemctl stop terracron-stream.service 2>/dev/null || true
+  fi
+fi
 IP="$(ip -4 -o route get 1.1.1.1 2>/dev/null | sed -n 's/.* src \([0-9.]*\).*/\1/p')"
 P="$([ "$PORT" = 80 ] || echo ":$PORT")"
 [ "$WEB" = 1 ] && echo "Map:      http://${IP:-this-machine}$P/        Settings: http://${IP:-this-machine}$P/control.html"
 [ "$ENGINE" = 1 ] && [ "$WEB" = 0 ] && echo "Engine:   http://${IP:-this-machine}$P/  (point a web server at it: install.sh --web --engine-url http://${IP:-this-machine}$P)"
+if [ "$STREAM" = 1 ]; then
+  if [ "$STREAM_STARTED" = 1 ]; then echo "Stream:   started: ${SERVER}/?kiosk&display=$STREAM_DISPLAY at $STREAM_RES (journalctl -u terracron-stream -f)"
+  else echo "Stream:   NOT started: no key yet. Put TERRACRON_STREAM_KEY=<your YouTube stream key> in /etc/terracron/stream.env (as root), then: systemctl restart terracron-stream"; fi
+  echo "          a public stream is a public instance: leave off the layers NOTICE.md names (the installer seeded display '$STREAM_DISPLAY' that way)"
+fi
 [ "$KIOSK" = 1 ] && echo "Screen:   shows ${SERVER}/?display=$NAME after a reboot (or: systemctl start terracron-kiosk)"
 if [ "$fail" = 0 ]; then echo "INSTALL_OK $(date -Is)"; else
   echo "INSTALL_FAILED: see the FAIL lines above."
   [ "$ENGINE" = 0 ] || echo "  engine log:  journalctl -u terracron-engine -n 50 --no-pager"
   { [ "$ENGINE" = 0 ] && [ "$WEB" = 0 ]; } || echo "  web server:  nginx -t ; journalctl -u nginx -n 30 --no-pager"
   [ "$KIOSK" = 0 ] || echo "  kiosk:       journalctl -u terracron-kiosk -n 50 --no-pager"
+  [ "$STREAM" = 0 ] || echo "  stream:      journalctl -u terracron-stream -n 50 --no-pager"
   echo "  Running the installer again is safe: it picks up where it can."
   exit 1
 fi

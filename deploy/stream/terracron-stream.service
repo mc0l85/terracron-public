@@ -1,0 +1,49 @@
+[Unit]
+Description=TerraCron live stream (Xvfb + Chromium + ffmpeg to YouTube over RTMPS)
+After=network-online.target
+Wants=network-online.target
+# Burst limit: a stream that cannot start (bad key, no network) is retried every 10 s forever, not given up on.
+# (A [Unit] setting: systemd ignores it under [Service].)
+StartLimitIntervalSec=0
+
+[Service]
+Type=simple
+User=terracron-stream
+Group=terracron-stream
+# (The installer adds the stream user to the video and render groups for the GPU.)
+# Installer-managed settings (server, display, resolution, encoder) are in terracron-stream.service.d/install.conf.
+# Your own settings, and the stream key, live in /etc/terracron/stream.env (root, mode 0600, created once by the
+# installer, never overwritten); its values override Environment=. systemd reads it as root before dropping
+# privileges. Not in this file: every install replaces it, and Environment= here is readable by every local user.
+EnvironmentFile=-/etc/terracron/stream.env
+# The browser profile and the key file live here (owned by the stream user, wiped on every start).
+StateDirectory=terracron-stream
+ExecStart=/usr/local/bin/terracron-stream
+# Restart after any failure, also a clean exit; exit 78 (not configured: no key yet) is not retried.
+Restart=always
+RestartSec=10
+RestartPreventExitStatus=78
+# SIGTERM goes to the script, which stops ffmpeg (SIGINT, so the stream ends cleanly), then Chromium and Xvfb;
+# after the timeout systemd kills whatever is left in the unit's control group.
+KillMode=mixed
+TimeoutStopSec=20
+# CPU share: Xvfb + Chromium + x264 can fill every core. 600% = six cores' worth, which leaves two of
+# an 8-core machine to the engine and nginx on the same box. Change it with the installer
+# (--stream-cpu-quota 400%) or a drop-in (systemctl edit terracron-stream); empty = no limit.
+CPUQuota=600%
+Nice=5
+NoNewPrivileges=yes
+PrivateTmp=yes
+ProtectSystem=strict
+ProtectHome=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectControlGroups=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+UMask=0077
+# Not set: PrivateDevices (the GPU for h264_nvenc and WebGL), RestrictNamespaces and
+# MemoryDenyWriteExecute (Chromium's sandbox and JIT need them).
+
+[Install]
+WantedBy=multi-user.target

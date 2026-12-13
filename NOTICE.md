@@ -63,6 +63,19 @@ read those terms before you run a public or heavy-traffic install.
 Summits on the Air (sota.org.uk) is wired into the live bus but **not connected**: the SOTA API
 terms require approval from the SOTA Management Team before AI-written software may connect.
 
+## Streaming a display publicly
+
+The installer's `--stream` role broadcasts one display to YouTube. A public stream is a public
+instance: the terms above that say "ask permission before running a public instance" or forbid
+copying or distributing the content apply to it. Leave these layers off on a streamed display:
+RainViewer radar (`precip-radar`, `precip-radar-loop`) and the KC2G MUF map (`muf-3000km`), until
+the provider has given permission, and the ISS video embed (`iss-cameras`), which plays NASA's
+YouTube streams inside someone else's player. The installer saves a new stream display with those
+layers, the home pin, custom pins, the callsign and the near-home alert layers (quake, lightning,
+NWS alerts) off, and the data-credits line on; keep the credits line on, since several licences above
+require visible attribution. Other layers also carry terms (WSPR.live, Open-Meteo and others above
+allow non-commercial use only): read each row before you turn one on.
+
 ## Not affiliated
 
 TerraCron is an independent project. It is not affiliated with or endorsed by any data

@@ -1,0 +1,294 @@
+#!/usr/bin/env bash
+# terracron-stream: render one TerraCron display page in a browser and send it to YouTube as a
+# live video stream (RTMPS), until stopped. systemd (terracron-stream.service) runs it 24/7 and
+# restarts it: this script exits as soon as Xvfb, the browser or ffmpeg dies, and takes the other
+# two down with it.
+#
+#   Xvfb (virtual screen, WxH)  <-  Chromium (kiosk, the page)  ->  ffmpeg x11grab + silent AAC  ->  RTMPS
+#
+# Settings (environment; the installer writes the first group, /etc/terracron/stream.env may override):
+#   TERRACRON_STREAM_SERVER      map server, default http://127.0.0.1
+#   TERRACRON_STREAM_DISPLAY     display name, default stream (page: <server>/?kiosk&display=<name>)
+#   TERRACRON_STREAM_RESOLUTION  1080 (1920x1080, default) | 4k (3840x2160)
+#   TERRACRON_STREAM_ENCODER     auto (default: try h264_nvenc, else x264) | x264 | nvenc
+#   TERRACRON_STREAM_BITRATE     video bitrate, kbit/s ("6000", "6000k" or "6M"); default 6 Mbit/s
+#                                at 1080 and 20 Mbit/s at 4k
+#   TERRACRON_STREAM_INGEST      RTMP(S) base URL, default rtmps://a.rtmps.youtube.com/live2
+#   TERRACRON_STREAM_KEY         the stream key: only ever in /etc/terracron/stream.env
+#   TERRACRON_STREAM_OUTPUT      test mode: record to this file (.flv .mp4 .mkv .ts) instead of
+#                                sending; needs no key
+#   TERRACRON_STREAM_DURATION    seconds to run, then stop cleanly (test mode; default: forever)
+# Rarely needed: TERRACRON_STREAM_GL (auto|software|hardware), TERRACRON_STREAM_X_DISPLAY (:99),
+#   TERRACRON_STREAM_SETTLE (seconds the page gets to load before capture, 8),
+#   TERRACRON_STREAM_WAIT (seconds to wait for the server at start, 120; 0 = do not wait),
+#   TERRACRON_STREAM_BROWSER, TERRACRON_STREAM_FFMPEG, TERRACRON_STREAM_HOME,
+#   TERRACRON_STREAM_PLAN=1 (print what would run, with the key hidden, and exit).
+# Exit 78 = not configured (no key): systemd does not restart on it.
+#
+# The stream key never appears in a log line. It is NOT kept out of ffmpeg's command line unless this
+# ffmpeg can load a protocol option from a file (see "key delivery" below, SECURITY.md).
+set -u
+
+st_log() { echo "terracron-stream: $*" >&2; }
+st_die() { st_log "$*"; exit "${2:-1}"; }
+
+# ---- settings ---------------------------------------------------------------------------------
+# sets W H DEFBR from a resolution name; returns 1 for an unknown one
+st_resolution() {
+  case "$1" in
+    1080|1080p|1920x1080) W=1920 H=1080 DEFBR=6000 ;;
+    4k|4K|2160|2160p|3840x2160) W=3840 H=2160 DEFBR=20000 ;;
+    *) return 1 ;;
+  esac
+}
+# kbit/s from "6000", "6000k", "6M", "6.5M"; empty output = not a bitrate
+st_kbps() {
+  local v="${1,,}"
+  case "$v" in
+    *m) v="${v%m}"; [[ $v =~ ^[0-9]+(\.[0-9]+)?$ ]] || return 1; awk -v x="$v" 'BEGIN{printf "%d\n", x*1000}' ;;
+    *k) v="${v%k}"; [[ $v =~ ^[0-9]+$ ]] || return 1; echo "$v" ;;
+    *) [[ $v =~ ^[0-9]+$ ]] || return 1; echo "$v" ;;
+  esac
+}
+st_page_url() { echo "${1%/}/?kiosk&display=$2"; }
+
+# ---- encoder ----------------------------------------------------------------------------------
+# One second of test video through h264_nvenc. Any failure (no driver, no GPU, no device access,
+# an ffmpeg built without it) means "not usable here".
+st_nvenc_works() {
+  timeout 25 "$FFMPEG" -hide_banner -nostdin -v error -f lavfi -i color=c=black:s=640x360:r=30:d=1 \
+    -t 1 -c:v h264_nvenc -f null - >/dev/null 2>&1
+}
+# prints x264 or nvenc
+st_pick_encoder() {
+  case "${1:-auto}" in
+    x264) echo x264 ;;
+    nvenc) echo nvenc ;;
+    auto) if st_nvenc_works; then echo nvenc; else echo x264; fi ;;
+    *) return 1 ;;
+  esac
+}
+# Video encoder arguments, constant-bitrate style, a keyframe every 2 s (60 frames at 30 fps).
+st_video_args() {   # $1 = x264|nvenc  $2 = kbit/s
+  local b="${2}k" buf="$(( $2 * 2 ))k"
+  case "$1" in
+    x264) echo "-c:v libx264 -preset veryfast -profile:v high -pix_fmt yuv420p -b:v $b -minrate $b -maxrate $b -bufsize $buf -x264-params nal-hrd=cbr:force-cfr=1:keyint=60:min-keyint=60:scenecut=0 -g 60 -keyint_min 60 -sc_threshold 0" ;;
+    nvenc) echo "-c:v h264_nvenc -preset p4 -profile:v high -pix_fmt yuv420p -rc cbr -b:v $b -minrate $b -maxrate $b -bufsize $buf -g 60 -forced-idr 1 -no-scenecut 1" ;;
+  esac
+}
+# output muxer for a test file, by its name; returns 1 for a name this does not record to
+st_file_format() {
+  case "${1,,}" in
+    *.flv) echo "-f flv" ;;
+    *.mp4) echo "-f mp4 -movflags +frag_keyframe+empty_moov+default_base_moof" ;;
+    *.mkv) echo "-f matroska" ;;
+    *.ts) echo "-f mpegts" ;;
+    *) return 1 ;;
+  esac
+}
+
+# ---- key delivery -----------------------------------------------------------------------------
+# ffmpeg 7+ can read an option value from a file: "-/<option> <file>". That works for the options of
+# ffmpeg's own table; on the ffmpeg builds tried so far it is refused for protocol options such as
+# rtmp_playpath ("Unrecognized option"). So: ask the installed ffmpeg once. Yes -> the key goes in a
+# 0600 file and the URL has no key. No -> the key is part of the URL in ffmpeg's command line (hidden
+# from this script's logs, visible to local users in ps and systemctl status: SECURITY.md).
+st_file_option_ok() {
+  local f; f="$(mktemp)" || return 1
+  printf 'probe' > "$f"
+  timeout 10 "$FFMPEG" -hide_banner -nostdin -v error -f lavfi -i color=c=black:s=64x64:r=5:d=0.2 \
+    -/rtmp_playpath "$f" -f null - >/dev/null 2>&1
+  local rc=$?
+  rm -f "$f"
+  return $rc
+}
+
+# Replace the key with *** in every line of stdin. Pure bash: no key in any command line.
+st_redact() {
+  local line k="${TERRACRON_STREAM_KEY:-}"
+  while IFS= read -r line || [ -n "$line" ]; do
+    [ -z "$k" ] || line="${line//"$k"/***}"
+    echo "$line"
+  done
+}
+
+# ---- browser ----------------------------------------------------------------------------------
+st_find_browser() {
+  local b
+  if [ -n "${TERRACRON_STREAM_BROWSER:-}" ]; then echo "$TERRACRON_STREAM_BROWSER"; return 0; fi
+  for b in /usr/bin/chromium /usr/bin/chromium-browser; do [ -x "$b" ] && { echo "$b"; return 0; }; done
+  return 1
+}
+# Same pattern as the kiosk (deploy/kiosk/setup-kiosk.sh): kiosk mode, no dialogs, autoplay for
+# the ISS video, software GL (SwiftShader) when there is no GPU. Plus: an X11 window the size of the
+# virtual screen, and a profile folder of its own.
+st_gl_flags() {   # $1 = auto|software|hardware
+  local mode="${1:-auto}"
+  if [ "$mode" = auto ]; then
+    if [ -e /dev/dri/renderD128 ] || [ -e /dev/nvidiactl ]; then mode=hardware; else mode=software; fi
+  fi
+  case "$mode" in
+    software) echo "--use-gl=angle --use-angle=swiftshader --enable-unsafe-swiftshader --ignore-gpu-blocklist" ;;
+    hardware) echo "--ignore-gpu-blocklist" ;;
+    *) return 1 ;;
+  esac
+}
+st_browser_flags() {   # $1 = W  $2 = H  $3 = profile dir  $4 = gl flags
+  echo "--kiosk --noerrdialogs --no-first-run --hide-crash-restore-bubble --disable-features=Translate --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000 --ozone-platform=x11 --window-position=0,0 --window-size=$1,$2 --force-device-scale-factor=1 --user-data-dir=$3 --password-store=basic --disable-dev-shm-usage $4"
+}
+
+# ---- processes --------------------------------------------------------------------------------
+PIDS=()
+st_stop_all() {
+  local p n=0
+  trap - EXIT INT TERM
+  # ffmpeg first, and gently (SIGINT): it closes the stream/file properly
+  [ -z "${FFPID:-}" ] || kill -INT "$FFPID" 2>/dev/null
+  for p in "${PIDS[@]:-}"; do [ -z "$p" ] || [ "$p" = "${FFPID:-}" ] || kill -TERM "$p" 2>/dev/null; done
+  while [ $n -lt 50 ]; do
+    local alive=0
+    for p in "${PIDS[@]:-}"; do [ -z "$p" ] || ! kill -0 "$p" 2>/dev/null || alive=1; done
+    [ $alive = 0 ] && break
+    sleep 0.1; n=$((n + 1))
+  done
+  for p in "${PIDS[@]:-}"; do [ -z "$p" ] || kill -KILL "$p" 2>/dev/null; done
+  for p in "${PIDS[@]:-}"; do [ -z "$p" ] || wait "$p" 2>/dev/null; done
+  [ -z "${KEYFILE:-}" ] || rm -f "$KEYFILE"
+}
+st_wait_server() {   # $1 = base URL, $2 = seconds
+  local n="$2"
+  [ "$n" -gt 0 ] || return 0
+  while [ "$n" -gt 0 ]; do
+    curl -fsS -o /dev/null --max-time 5 "${1%/}/api/site" 2>/dev/null && return 0
+    sleep 2; n=$((n - 2))
+  done
+  return 1
+}
+
+st_main() {
+  FFMPEG="${TERRACRON_STREAM_FFMPEG:-ffmpeg}"
+  local server="${TERRACRON_STREAM_SERVER:-http://127.0.0.1}" name="${TERRACRON_STREAM_DISPLAY:-stream}"
+  local res="${TERRACRON_STREAM_RESOLUTION:-1080}" enc_want="${TERRACRON_STREAM_ENCODER:-auto}"
+  local ingest="${TERRACRON_STREAM_INGEST:-rtmps://a.rtmps.youtube.com/live2}"
+  local out="${TERRACRON_STREAM_OUTPUT:-}" dur="${TERRACRON_STREAM_DURATION:-}"
+  local xd="${TERRACRON_STREAM_X_DISPLAY:-:99}" settle="${TERRACRON_STREAM_SETTLE:-8}"
+  local wait_s="${TERRACRON_STREAM_WAIT:-120}" kbps enc browser url home prof glf fmt vargs
+  local keymode="" dest="" mode
+  KEYFILE=""
+
+  [[ $name =~ ^[a-z0-9-]{1,32}$ ]] || st_die "TERRACRON_STREAM_DISPLAY: 1-32 of a-z 0-9 -" 78
+  st_resolution "$res" || st_die "TERRACRON_STREAM_RESOLUTION must be 1080 or 4k (is: $res)" 78
+  kbps="$(st_kbps "${TERRACRON_STREAM_BITRATE:-$DEFBR}")" || st_die "TERRACRON_STREAM_BITRATE: a number of kbit/s like 6000, 6000k or 6M" 78
+  [ "$kbps" -ge 500 ] && [ "$kbps" -le 100000 ] || st_die "TERRACRON_STREAM_BITRATE must be between 500k and 100M" 78
+  [[ $server =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$ ]] || st_die "TERRACRON_STREAM_SERVER: http://host[:port]" 78
+  [[ $xd =~ ^:[0-9]{1,3}$ ]] || st_die "TERRACRON_STREAM_X_DISPLAY: like :99" 78
+  [[ $settle =~ ^[0-9]{1,3}$ ]] && [[ $wait_s =~ ^[0-9]{1,4}$ ]] || st_die "TERRACRON_STREAM_SETTLE / _WAIT: whole seconds" 78
+  [ -z "$dur" ] || [[ $dur =~ ^[0-9]{1,6}$ ]] || st_die "TERRACRON_STREAM_DURATION: whole seconds" 78
+  case "$enc_want" in auto|x264|nvenc) ;; *) st_die "TERRACRON_STREAM_ENCODER must be auto, x264 or nvenc (is: $enc_want)" 78 ;; esac
+  glf="$(st_gl_flags "${TERRACRON_STREAM_GL:-auto}")" || st_die "TERRACRON_STREAM_GL must be auto, software or hardware" 78
+
+  if [ -n "$out" ]; then
+    fmt="$(st_file_format "$out")" || st_die "TERRACRON_STREAM_OUTPUT: the file name must end in .flv, .mp4, .mkv or .ts" 78
+    mode="file"
+  else
+    mode="rtmp"
+    [[ $ingest =~ ^rtmps?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/[A-Za-z0-9_./-]*[A-Za-z0-9_]$ ]] || st_die "TERRACRON_STREAM_INGEST: rtmps://host[:port]/app" 78
+    [ -n "${TERRACRON_STREAM_KEY:-}" ] || st_die "no stream key: put TERRACRON_STREAM_KEY=... in /etc/terracron/stream.env, then: systemctl restart terracron-stream (to record to a file instead, set TERRACRON_STREAM_OUTPUT)" 78
+    [[ $TERRACRON_STREAM_KEY =~ ^[A-Za-z0-9_.-]{4,128}$ ]] || st_die "the stream key has characters a key never has (it is not shown here); check /etc/terracron/stream.env" 78
+  fi
+
+  home="${TERRACRON_STREAM_HOME:-${STATE_DIRECTORY:-${HOME:-/tmp}}}"
+  prof="$home/profile"
+  url="$(st_page_url "$server" "$name")"
+  browser="$(st_find_browser)" || [ -n "${TERRACRON_STREAM_PLAN:-}" ] || st_die "no Chromium found (/usr/bin/chromium or /usr/bin/chromium-browser): install it, or set TERRACRON_STREAM_BROWSER" 78
+
+  if [ -z "${TERRACRON_STREAM_PLAN:-}" ]; then
+    command -v Xvfb >/dev/null || st_die "Xvfb is not installed" 78
+    command -v "$FFMPEG" >/dev/null || st_die "ffmpeg is not installed" 78
+  fi
+  enc="$(st_pick_encoder "$enc_want")"
+  st_log "encoder: $enc (setting: $enc_want)$([ "$enc_want" = auto ] && [ "$enc" = x264 ] && echo '; h264_nvenc test encode failed or unavailable')"
+  st_log "page $url at ${W}x${H}, 30 fps, video ${kbps} kbit/s, audio silent AAC 128k"
+  if [ "$mode" = rtmp ]; then
+    if st_file_option_ok; then
+      keymode=file; dest="${ingest%/}"
+    else
+      keymode=argv; dest="${ingest%/}/$TERRACRON_STREAM_KEY"
+      st_log "WARNING: this ffmpeg cannot read an option from a file for a protocol option (no -/rtmp_playpath), so the stream key is part of ffmpeg's command line: other local users can read it with ps, and 'systemctl status' shows it. It is never written to a log. See SECURITY.md."
+    fi
+    st_log "sending to ${ingest%/}/<stream key> (key delivery: $keymode)"
+  else
+    st_log "test mode: recording to $out (nothing is sent)"
+  fi
+  vargs="$(st_video_args "$enc" "$kbps")"
+
+  # ffmpeg command line (word-split on purpose: every piece is a fixed token or a validated value)
+  local -a FF=("$FFMPEG" -hide_banner -nostdin -nostats -loglevel warning
+    -thread_queue_size 512 -f x11grab -draw_mouse 0 -framerate 30 -video_size "${W}x${H}" -i "${xd}.0"
+    -f lavfi -i "anullsrc=channel_layout=stereo:sample_rate=44100"
+    -map 0:v -map 1:a $vargs -r 30 -c:a aac -b:a 128k -ar 44100 -ac 2)
+  [ -z "$dur" ] || FF+=(-t "$dur")
+  if [ "$mode" = file ]; then
+    # shellcheck disable=SC2206
+    FF+=($fmt -y "$out")
+  else
+    if [ "$keymode" = file ]; then
+      KEYFILE="$home/.key.$$"
+      ( umask 077; printf '%s' "$TERRACRON_STREAM_KEY" > "$KEYFILE" ) 2>/dev/null || st_die "cannot write the key file under $home" 1
+      FF+=(-f flv -/rtmp_playpath "$KEYFILE" "$dest")
+    else
+      FF+=(-f flv "$dest")
+    fi
+  fi
+
+  if [ -n "${TERRACRON_STREAM_PLAN:-}" ]; then
+    echo "xvfb: Xvfb $xd -screen 0 ${W}x${H}x24 -nolisten tcp"
+    echo "browser: ${browser:-chromium} $(st_browser_flags "$W" "$H" "$prof" "$glf") $url"
+    printf 'ffmpeg:'; printf ' %s' "${FF[@]}" | st_redact; echo
+    if [ -n "$KEYFILE" ]; then   # key delivery "file": show that the key file is private, then remove it
+      echo "keyfile: $(stat -c '%a %U' "$KEYFILE" 2>/dev/null)"; rm -f "$KEYFILE"
+    fi
+    return 0
+  fi
+
+  st_wait_server "$server" "$wait_s" || st_die "the map server $server did not answer within ${wait_s}s"
+
+  # fresh browser profile every start: no crash-restore bubble, no stale state
+  rm -rf "$prof"; mkdir -p "$prof/xdg-cache" "$prof/xdg-config" || st_die "cannot create $prof"
+  export XDG_CACHE_HOME="$prof/xdg-cache" XDG_CONFIG_HOME="$prof/xdg-config"
+
+  trap 'st_log "stopping"; STOPPING=1; st_stop_all; exit 0' INT TERM
+  trap 'st_stop_all' EXIT
+
+  Xvfb "$xd" -screen 0 "${W}x${H}x24" -nolisten tcp >/dev/null 2>&1 &
+  XPID=$!; PIDS+=("$XPID")
+  local n=0
+  while [ ! -S "/tmp/.X11-unix/X${xd#:}" ]; do
+    kill -0 "$XPID" 2>/dev/null || st_die "Xvfb did not start" 1
+    n=$((n + 1)); [ $n -lt 100 ] || st_die "Xvfb did not come up" 1
+    sleep 0.1
+  done
+
+  # shellcheck disable=SC2046
+  DISPLAY="$xd" "$browser" $(st_browser_flags "$W" "$H" "$prof" "$glf") "$url" >/dev/null 2>&1 &
+  BPID=$!; PIDS+=("$BPID")
+  sleep "$settle"
+  kill -0 "$BPID" 2>/dev/null || st_die "the browser exited during start" 1
+
+  "${FF[@]}" 2> >(st_redact >&2) &
+  FFPID=$!; PIDS+=("$FFPID")
+  st_log "running: Xvfb $XPID, browser $BPID, ffmpeg $FFPID"
+
+  local rc=0
+  wait -n "$XPID" "$BPID" "$FFPID"; rc=$?
+  if ! kill -0 "$FFPID" 2>/dev/null; then
+    wait "$FFPID" 2>/dev/null; rc=$?
+    st_log "ffmpeg ended (exit $rc)"
+  elif ! kill -0 "$BPID" 2>/dev/null; then st_log "the browser ended"; rc=1
+  else st_log "Xvfb ended"; rc=1; fi
+  FFPID_DONE=1
+  st_stop_all
+  exit "$rc"
+}
+
+if [ "${BASH_SOURCE[0]}" = "$0" ]; then st_main "$@"; fi

@@ -23,6 +23,7 @@ You do not need to know this to install it, but the words come up below.
 |---|---|---|
 | **engine** | Fetches public data (NOAA, NASA, USGS, CelesTrak, ham networks…), renders the map layers, runs the live bus (spots, alerts, per-display settings). Serves `/layers`, `/live`, `/api` over HTTP. | 64-bit Linux (x86-64 or ARM64): Arch Linux, Debian 12+, Ubuntu 24.04+ or Raspberry Pi OS (64-bit). Python 3.11+, 2 CPU cores, 3 GB RAM, internet |
 | **web** | The map itself, the settings page and the base-map pictures, for any browser. | Arch Linux or Debian / Ubuntu / Raspberry Pi OS |
+| **stream** | This machine renders one display page in a browser on a virtual screen (Xvfb + Chromium) and sends it to YouTube as a live video stream (ffmpeg, RTMPS), 24/7, restarting itself after any failure. A public stream is a public instance: see [Live stream to YouTube](#live-stream-to-youtube). | 64-bit Arch Linux, Debian 12+ or Ubuntu 24.04+; a non-snap Chromium; 4 CPU cores for 1080p (8+ for 4k, or an NVIDIA GPU); a YouTube stream key |
 | **kiosk** | This machine's screen shows the map full screen (cage + Chromium), restarted within seconds if the browser dies. Makes the machine a dedicated display. | 64-bit Arch Linux, Debian 12+, Ubuntu 24.04+ or Raspberry Pi OS (Bookworm or newer); a screen; a GPU (Intel iGPU or a Raspberry Pi 4 / 5 is fine) |
 
 ## Get a release
@@ -141,6 +142,7 @@ To update TerraCron, unpack the newer release and run the same command from its 
 | A server for browsers anywhere on the network | `sudo ./deploy/install.sh --engine --web` |
 | A screen that shows a server's map | `sudo ./deploy/install.sh --kiosk --server http://map-server` |
 | Server and screen in one box, other screens use it too | `sudo ./deploy/install.sh --all` (others: `--kiosk --server http://this-box`) |
+| Add a live YouTube stream of one display (see below) | `sudo ./deploy/install.sh --stream` (or `--stream --server http://map-server`) |
 | Engine on one machine, map on another | engine box: `--engine`; web box: `--web --engine-url http://engine-box` |
 
 Options: `--display NAME` (the kiosk's settings name, default `kiosk`), `--port N`
@@ -235,6 +237,72 @@ desktop, keyboard or mouse.
 - This path has been written and checked but not yet run on a real Raspberry Pi (see "Known limits"
   in the README). If a step does not match what you see, the Troubleshooting section below is the
   place to start, and a report is welcome.
+
+## Live stream to YouTube
+
+The `--stream` role turns a machine into a broadcaster: Xvfb (a virtual screen), a non-headless
+Chromium in kiosk mode showing `<server>/?kiosk&display=<name>`, and ffmpeg capturing that screen
+(`x11grab`, mouse not drawn) plus a silent stereo AAC track (YouTube expects audio), sent over
+RTMPS. Video is 30 fps with a keyframe every 2 seconds and constant-bitrate-style rate control.
+
+**A public stream is a public instance.** Several data providers allow personal and small-community
+use only (NOTICE.md). So the installer gives the stream its own display (default name `stream`;
+any new name is a new display, with its own settings) and, only when that display has no saved
+settings yet, saves safe ones: home pin, custom pins and callsign off; the quake, lightning and NWS
+alert layers off (they point at wherever the home is); the `open` art set; and off the layers whose
+providers ask for permission before a public instance or forbid redistribution: the RainViewer radar
+(`precip-radar`, `precip-radar-loop`), the KC2G MUF map (`muf-3000km`) and the ISS video embed
+(`iss-cameras`). The data-credits line stays on. Existing settings are never overwritten (the save is
+a conditional write the engine itself refuses over an existing document). Pick the layers you want on
+`http://<machine>/control.html?display=stream`, and leave those off.
+
+**Install** (on the machine that runs the engine and the map, from the release folder):
+
+```
+sudo ./deploy/install.sh --stream
+```
+
+This adds the stream to what is already installed here (`install.conf` remembers it). On a machine
+with nothing else yet, use `--engine --web --stream`; for a stream machine that shows another
+machine's map, `--stream --server http://map-server`. Packages: on Arch `xorg-server-xvfb chromium
+ffmpeg` and fonts; on Debian and Ubuntu `xvfb chromium ffmpeg` and fonts (a snap Chromium cannot run
+under a service user: the installer stops and says so).
+
+Options (the installer rewrites them every run in `terracron-stream.service.d/install.conf`):
+
+| Option | Default | Meaning |
+|---|---|---|
+| `--stream-display NAME` | `stream` | the display name (its own settings) |
+| `--stream-resolution 1080\|4k` | `1080` | 1920x1080 at 6 Mbit/s, or 3840x2160 at 20 Mbit/s |
+| `--stream-encoder auto\|x264\|nvenc` | `auto` | `auto` tries `h264_nvenc` with a 1-second test encode and falls back to `libx264 -preset veryfast`; the log says which was chosen |
+| `--stream-cpu-quota PCT\|none` | `600%` | `CPUQuota=` of the unit. 600% is six cores' worth: it leaves two of an 8-core machine to the engine and nginx. On a 4-core box use about 300%; 4k software encoding needs more than six cores |
+
+**The stream key** goes in `/etc/terracron/stream.env` (root, mode 0600), read by systemd
+(`EnvironmentFile=`). The installer creates it once with an empty `TERRACRON_STREAM_KEY=` and never
+writes, prints or logs a key, nor overwrites the file later. Edit it as root, then
+`sudo systemctl restart terracron-stream`. Until a key is set the stream stays stopped (the
+installer says so). Optional lines in the same file override the installer's settings:
+`TERRACRON_STREAM_BITRATE` (for example `9000k`), `TERRACRON_STREAM_INGEST` (default
+`rtmps://a.rtmps.youtube.com/live2`), `TERRACRON_STREAM_RESOLUTION`, `TERRACRON_STREAM_ENCODER`.
+**Read the key section of [SECURITY.md](../SECURITY.md): on the ffmpeg builds tested the key is part of
+ffmpeg's command line.**
+
+**Test without a key.** A file-output mode records the same picture to a local file instead of
+sending anything (`.flv`, `.mp4`, `.mkv` or `.ts`):
+
+```
+sudo -u terracron-stream env TERRACRON_STREAM_OUTPUT=/var/lib/terracron-stream/test.mp4 \
+  TERRACRON_STREAM_DURATION=30 TERRACRON_STREAM_SERVER=http://127.0.0.1 /usr/local/bin/terracron-stream
+```
+
+Run it while the service is stopped (`sudo systemctl stop terracron-stream`; both use virtual screen
+`:99`, or add `TERRACRON_STREAM_X_DISPLAY=:98`). Then open `test.mp4` in a player.
+
+**Running it.** `journalctl -u terracron-stream -f` shows the chosen encoder, the page address and
+ffmpeg's warnings (the key is replaced by `***` in them). The unit restarts after any failure (ten
+seconds apart, with no limit), and stops Xvfb, Chromium and ffmpeg together. `sudo systemctl edit
+terracron-stream` changes anything else, for example `CPUQuota=`. The stream and the engine run
+side by side: separate users, no shared ports, and the stream starts after nginx and the engine.
 
 ## Troubleshooting
 

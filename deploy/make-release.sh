@@ -20,7 +20,7 @@ NAME="terracron-$VER"
 OUT=build/release
 D="$OUT/$NAME"
 rm -rf "$D" "$OUT/$NAME.tar.gz"
-mkdir -p "$D/www" "$D/deploy/kiosk"
+mkdir -p "$D/www" "$D/deploy/kiosk" "$D/deploy/stream"
 
 # the map app, built without any art pack (TERRACRON_ADDONS points at an empty folder)
 EMPTY="$(mktemp -d)"
@@ -35,6 +35,7 @@ rsync -a --exclude __pycache__ --exclude '*.pyc' --exclude /tests/ --exclude /VE
 echo "$VER" > "$D/engine/VERSION"
 cp deploy/install.sh deploy/terracron-engine.service "$D/deploy/"
 cp deploy/kiosk/setup-kiosk.sh "$D/deploy/kiosk/"
+cp deploy/stream/terracron-stream deploy/stream/terracron-stream.service deploy/stream/seed-settings.sh "$D/deploy/stream/"
 # Docker: the image is built from this same folder (docs/INSTALL.md)
 mkdir -p "$D/deploy/docker"
 cp deploy/nginx.conf "$D/deploy/"

@@ -38,6 +38,31 @@ On shared networks (guest Wi-Fi, campus, office) "private address" does not mean
 ## Kiosk
 On the kiosk USB image, SSH is key-only and root login is disabled.
 
+## Live stream (the `--stream` role)
+
+- **The stream key** is a secret that lets anyone broadcast on your channel. It lives only in
+  `/etc/terracron/stream.env` (root, mode 0600). The installer creates the file with an empty key,
+  never overwrites it, and never writes or prints a key. The capture script never writes the key to a
+  log (ffmpeg's own messages are filtered), and the unit file holds no key.
+- **Known limit: the key can be in ffmpeg's command line.** The preferred way is ffmpeg 7's
+  `-/<option> <file>` (load an option value from a file), used for the RTMP `rtmp_playpath`. Tried on
+  the ffmpeg 7.1 build available while this was written, ffmpeg refused it for a protocol option
+  ("Unrecognized option '/rtmp_playpath'"; it works only for ffmpeg's own options), and Debian 12's
+  ffmpeg 5.1 has no such syntax. The script asks the installed ffmpeg at every start; if it accepts the
+  option, the key goes in a 0600 file and the URL has no key. Otherwise, as on the builds tested, the
+  key is part of the RTMPS URL in ffmpeg's command line, and the script logs a warning saying so.
+  Then any local user can read it with `ps` or `/proc/<pid>/cmdline`, and `systemctl status` shows it.
+  Run the stream only on a machine whose local users you trust, or mount `/proc` with `hidepid=2`
+  (`mount -o remount,hidepid=2 /proc`; make it permanent in `/etc/fstab`) so other users cannot see
+  each other's processes (`systemctl status` also needs root then). If the key may have been seen,
+  reset it in YouTube Studio.
+- **A public stream is a public instance.** Anyone watching sees everything on the display. The installer
+  saves safe settings for a new stream display (no home pin, callsign or near-home alerts); do not put
+  your home location or callsign on a streamed display. See NOTICE.md for the layers to leave off.
+- The stream runs as its own system user (`terracron-stream`), not root, with the unit sandboxed
+  (no new privileges, read-only file system except its own state directory). Chromium keeps its own
+  sandbox (no `--no-sandbox`).
+
 ## Response headers
 nginx sends on every response (error pages included): `X-Content-Type-Options: nosniff`, `X-Frame-Options: SAMEORIGIN`, `Referrer-Policy: no-referrer`, and a `Content-Security-Policy` that allows only this server's own scripts, styles, fonts, images and API/live connections, no inline scripts and no eval, and no framing by other sites (`frame-ancestors 'self'`). Inline styles are allowed because the settings and status pages carry a `<style>` block. The one cross-origin frame allowed is the ISS live video (`frame-src https://www.youtube.com`). The map page itself uses `Referrer-Policy: strict-origin-when-cross-origin` (the browser default), because the video player refuses to play in a frame that sends no referrer; it receives only this server's origin. If you add your own pages to the web root, they get the same policy.
 
