@@ -32,7 +32,6 @@ def my_layer(state):                      # state: dict that persists between ru
 
 LAYERS = [Layer("relative-humidity", "Relative humidity", "Weather", cadence=3600, credit="NOAA GFS",
                 order=22, opacity=0.75, run=my_layer, check=600, latency=0, heavy=False)]
-COMBOS = []        # optional: bundles of other layers {"id","name","group","members":[...]}
 ```
 
 `Layer` fields: `id` (layer id, string), `name`, `group` (menu

@@ -21,7 +21,7 @@ const DEFAULTS = {
   baseParts: {},                // parts of a base map turned off, by "<set>/<mode>" (maps made of parts)
   nightMode: "off", nightStrength: 50, callsign: false, callsignSize: 3, callsignColor: "#ffffff", pins: true,
   callsignPos: "bc", callsignX: 0, callsignY: 0, callsignSlashZero: true,   // screen edge/corner + offset (px of a 1920 x 1080 screen)
-  pipSize: 26, pipCorner: "br", pipStream: "swap",   // ISS live view (layer iss-cameras): width in % of the screen, corner, NASA stream (hd, live, or swap between them)
+  pipSize: 26, pipCorner: "br", pipStream: "swap", pipPlayer: "video",   // ISS live view (layer iss-cameras): width in % of the screen, corner, NASA stream (hd, live, or swap between them)
   // time
   h24: true, seconds: true, utc: true, utc12: false, dateFmt: "long", clockPos: "bottom",   // clockPos: top | middle | bottom (the clocks and dates)
   timeMode: "live", manualTime: "", fastHours: 6,
@@ -62,7 +62,7 @@ function fontCSS() { return (FONTS[typeof S !== "undefined" && S && S.font] || F
 const pct = (v) => v + "%";
 const lonLabel = (v) => (v === 0 ? "0°" : Math.abs(v) + "°" + (v < 0 ? "W" : "E"));
 
-// Each row: {key, label, type: toggle|choice|range|action|layer|combo|set|text, need?, ...}
+// Each row: {key, label, type: toggle|choice|range|action|layer|set|text, need?, ...}
 // `ctx` = {S, SITE, SETS, MAN, presets, run: {...actions}} supplied by the caller.
 // `need` says why a row has no visible effect right now (a setting it depends on
 // is off, or the site has no home/callsign yet); the menu and the settings page show it.
@@ -181,6 +181,8 @@ function settingsSchema(ctx) {
   const pipOff = !on(LID.issCameras) && "turn on ISS camera streams";
   rows.push({ label: "ISS live view feed", type: "choice", key: "pipStream", need: pipOff || null,
     options: [["swap", "Both, swapping every 10 minutes"], ["hd", "HD Earth views"], ["live", "Live video: crew cabin or Earth"]] });
+  rows.push({ label: "ISS live view player", type: "choice", key: "pipPlayer", need: pipOff || null,
+    options: [["video", "Video"], ["frames", "Still pictures, a new one about every minute (for screens that show the video as a black box)"]] });
   rows.push({ label: "ISS live view size", type: "range", key: "pipSize", min: 10, max: 60, step: 2, fmt: (v) => v + "% of screen width", need: pipOff || null });
   rows.push({ label: "ISS live view position", type: "choice", key: "pipCorner", need: pipOff || null,
     options: [["br", "Bottom right"], ["bl", "Bottom left"], ["tr", "Top right"], ["tl", "Top left"]] });
@@ -194,7 +196,6 @@ function settingsSchema(ctx) {
   }
 
   sec("Profiles", "profiles");
-  for (const name of Object.keys(ctx.presets || {})) rows.push({ label: "Use “" + name + "”", type: "action", run: () => ctx.run.applyPreset(name) });
   rows.push({ label: "Rotate profiles", type: "range", key: "profileRotate", min: 0, max: 120, step: 5, fmt: (v) => (v ? v + " min" : "Off"),
     need: !Object.keys(ctx.presets || {}).length ? "no profiles saved" : null });
 
@@ -232,8 +233,7 @@ function layerRows(ctx) {
   const groups = [...new Set([...ORDER, ...layers.map((l) => l.group)])];
   for (const g of groups) {
     const ls = layers.filter((l) => l.group === g);
-    const combos = (MAN.combos || []).filter((c) => c.group === g);
-    if (!ls.length && !combos.length) continue;
+    if (!ls.length) continue;
     out.push({ section: "Layers · " + g, id: "layers-" + g });
     for (const l of ls) {
       out.push({ label: l.name, type: "layer", id: l.id, def: Math.round(l.opacity * 100) });
@@ -244,7 +244,6 @@ function layerRows(ctx) {
         else for (const n of names) out.push({ label: "  " + (l.sets[n].label || n), type: "setmany", id: l.id, name: n });
       }
     }
-    for (const c of combos) out.push({ label: c.name, type: "combo", members: c.members });
   }
   return out;
 }

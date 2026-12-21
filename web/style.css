@@ -97,8 +97,17 @@ body.clock-top #hint { right: 50%; transform: translateX(50%); }
    separate hardware video layer. The UC Cast showed the box solid black (no player, no NASA card) while the stream
    played, and headless Chromium drew a ghost copy of the video at top-left; the filter removed the ghost. */
 #pip { position: absolute; right: 1vw; bottom: 12vh; width: 26vw; z-index: 3; pointer-events: none; filter: saturate(1.01); }
-#pip iframe { display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 1px solid rgba(255,255,255,0.25);
+#pip iframe, #pip img { transition: none; display: block; width: 100%; aspect-ratio: 16 / 9; height: auto; border: 1px solid rgba(255,255,255,0.25);
   border-radius: 8px; background: #000; box-shadow: 0 8px 30px rgba(0,0,0,0.6); }
+#pip .pip-night { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center;
+  white-space: pre-line; border-radius: 8px; background: rgba(8, 12, 20, 0.45); color: var(--fg); font-size: max(12px, 1.1vw);
+  line-height: 1.4; text-shadow: 0 0 4px #000; padding: 0 1em; }
+#pip .pip-night[hidden] { display: none; }
+#pip img.pip-fade { position: absolute; left: 0; top: 0; opacity: 0; transition: opacity 2s linear; }   /* the new picture, stacked over the old, fades in (sky.js pipShow) */
+#pip img.pip-fade.pip-in { opacity: 1; }
+#pip .pip-stale { position: absolute; right: 0.6vw; top: 0.6vw; background: rgba(8, 12, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
+  border-radius: 6px; padding: 0.2em 0.6em; color: var(--fg); font-size: max(10px, 0.7vw); line-height: 1.3; text-shadow: 0 0 3px #000; white-space: nowrap; }
+#pip .pip-stale[hidden] { display: none; }
 #pip .pip-note { position: absolute; left: 0.6vw; bottom: 0.6vw; background: rgba(8, 12, 20, 0.72); border: 1px solid rgba(255, 255, 255, 0.12);
   border-radius: 6px; padding: 0.2em 0.6em; color: var(--fg); font-size: max(10px, 0.7vw); line-height: 1.3; text-shadow: 0 0 3px #000; white-space: nowrap; }
 

@@ -139,8 +139,7 @@ function canonManifest(man) {
     layers[slug] = Object.assign({}, l, { id: slug });
     if (Array.isArray(l.uses)) layers[slug].uses = l.uses.map(canonLayerId);
   }
-  const combos = (man.combos || []).map((c) => Object.assign({}, c, { id: canonLayerId(c.id), members: (c.members || []).map(canonLayerId) }));
-  return Object.assign({}, man, { layers, combos });
+  return Object.assign({}, man, { layers });
 }
 
 if (typeof module !== "undefined") module.exports = { REMOVED_LAYER_IDS, canonLayerSets, LID, LEGACY_LAYER_ID, canonLayerId, canonLayerKeys, canonSettings, canonPresets, canonManifest };

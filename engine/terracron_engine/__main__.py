@@ -26,7 +26,7 @@ from pathlib import Path
 from . import store
 from .layer import Unchanged, clean_leftovers
 from .layer_ids import canon, canon_keys
-from .layers import ALL, BROKEN, COMBOS
+from .layers import ALL, BROKEN
 
 log = logging.getLogger("terracron")
 PKG = Path(__file__).parent
@@ -157,7 +157,6 @@ class Engine:
         # what the previous run used as each layer's budget (before _entry overwrites cadence / latency)
         previous = {lid: e.get("budget") or 2 * e["cadence"] + (e.get("latency") or 0)
                     for lid, e in self.man["layers"].items() if e.get("cadence")}
-        self.man["combos"] = COMBOS
         self.man["engine"] = {"version": version(), "started": time.time()}
         # Exit check: 48 h with no stale minute the engine caused. Minutes a source was
         # late in publishing are counted apart (late_min) and do not fail it. Survives
@@ -260,8 +259,7 @@ class Engine:
             else:
                 for lid in only:
                     disk["layers"][lid] = self.man["layers"][lid]
-                for k in ("combos", "engine"):
-                    disk[k] = self.man[k]
+                disk["engine"] = self.man["engine"]
                 disk.setdefault("soak", self.man.get("soak"))
             store.write_manifest(disk)
 
@@ -282,6 +280,8 @@ class Engine:
         delay = l.retry
         live = self.state[l.id]
         work = dict(live)
+        with self.lock:                  # a layer that skips a render for unchanged input renders again if its files are gone
+            work["_assets_ok"] = store.assets_present(self.man["layers"][l.id])
 
         def commit():
             live.clear()

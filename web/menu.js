@@ -16,9 +16,7 @@ function settingsUrl() {
 }
 function menuCtx() {
   return { S, SITE, SETS, MAN, presets: PRESETS, settingsUrl: settingsUrl(), run: {
-    applyPreset, reload: () => location.reload(), refresh: fetchManifest,
-    open: (u) => { location.href = u + (u.includes("?") ? "&" : "?") + "display=" + DISPLAY; },
-    reset: () => { applySettings({ ...clone(DEFAULTS), set: SETS.default.set, mode: SETS.default.mode }); },
+    applyPreset, reload: () => reloadPage(), refresh: fetchManifest,
   } };
 }
 function items() { return quickSchema(menuCtx()); }
@@ -44,17 +42,9 @@ function renderQR() {
 }
 function valueText(it) {
   if (it.type === "layer") { const o = opacityOf(it.id); const l = MAN && MAN.layers[it.id]; return o ? o + "%" + (l && isStale(l) ? " ⚠" : "") : "Off"; }
-  if (it.type === "combo") return it.members.every((m) => opacityOf(m) > 0) ? "On" : "Off";
   if (it.type === "set") { const cur = S.layerSets[it.id] || it.options[0][0]; const o = it.options.find((x) => x[0] === cur); return o ? o[1] : cur; }
   if (it.type === "setmany") { const cur = S.layerSets[it.id]; return !Array.isArray(cur) || cur.includes(it.name) ? "On" : "Off"; }
-  if (it.type === "band") return (S.hamBands || {})[it.band] === false ? "Off" : "On";
-  if (it.type === "sat") return (S.sats[it.sat] || {})[it.field] ? "On" : "Off";
-  if (it.type === "satrange") { const v = (S.sats[it.sat] || {})[it.field] || 0; return it.fmt ? it.fmt(v) : String(v); }
-  if (it.type === "toggle") return S[it.key] ? "On" : "Off";
   if (it.type === "choice") { const o = it.options.find((x) => x[0] === S[it.key]); return o ? o[1] : String(S[it.key]); }
-  if (it.type === "range") return it.fmt ? it.fmt(S[it.key]) : String(S[it.key]);
-  if (it.type === "text") return S[it.key] || "—";
-  if (it.type === "color") return S[it.key] || "";
   return "";
 }
 function renderMenu() {
@@ -95,27 +85,15 @@ function change(d, enter) {
     if (enter) S.layers[it.id] = o ? 0 : it.def;
     else S.layers[it.id] = o === 0 && d > 0 ? it.def : clamp(o + d * 10, 0, 100);
     if (!S.layers[it.id]) delete S.layers[it.id];
-  } else if (it.type === "combo") {
-    const on = !it.members.every((m) => opacityOf(m) > 0);
-    for (const m of it.members) { if (on) S.layers[m] = layerDefault(m); else delete S.layers[m]; }
   } else if (it.type === "set") S.layerSets[it.id] = cycle(it.options, S.layerSets[it.id] || it.options[0][0], d);
   else if (it.type === "setmany") {
     const all = Object.keys(MAN.layers[it.id].sets);
     let cur = Array.isArray(S.layerSets[it.id]) ? S.layerSets[it.id] : all.slice();
     cur = cur.includes(it.name) ? cur.filter((n) => n !== it.name) : [...cur, it.name];
     S.layerSets[it.id] = cur;
-  } else if (it.type === "band") { S.hamBands = S.hamBands || {}; S.hamBands[it.band] = S.hamBands[it.band] === false; }
-  else if (it.type === "sat") { S.sats[it.sat] = S.sats[it.sat] || {}; S.sats[it.sat][it.field] = !S.sats[it.sat][it.field]; }
-  else if (it.type === "satrange") {
-    const v = (S.sats[it.sat] || {})[it.field] || 0;
-    S.sats[it.sat][it.field] = it.min + mod(v - it.min + d * it.step, it.max - it.min + it.step);
-  } else if (it.type === "toggle") S[it.key] = !S[it.key];
-  else if (it.type === "choice") {
+  } else if (it.type === "choice") {
     S[it.key] = cycle(it.options, S[it.key], d);
     if (it.key === "set") S.mode = Object.keys(SETS.sets[S.set].modes)[0];
-  } else if (it.type === "range") {
-    const span = it.max - it.min + it.step;
-    S[it.key] = it.min + mod(S[it.key] - it.min + d * it.step, span);
   } else return;
   if (S.timeMode !== prevMode) resetClock();
   saveSettings(); settingsChanged();

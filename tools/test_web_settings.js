@@ -183,14 +183,14 @@ async function testReload() {
   if (!tick) return;
   h.run('SITE = { timezone: "America/New_York" }');
   fakeDate(h, "2037-12-21T03:00:30Z");                  // 03:00 in the browser (UTC), 22:00 in New York
-  tick.fn();
+  tick.fn(); await h.flush();                          // the reload waits for the ISS video to close
   check("03:00 browser time is not 03:00 at the site", h.run("reloads") === 0, h.run("reloads"));
   fakeDate(h, "2037-12-21T08:00:30Z");                  // 03:00 in New York (EST)
-  tick.fn();
+  tick.fn(); await h.flush();                          // the reload waits for the ISS video to close
   check("03:00 at the site reloads", h.run("reloads") === 1, h.run("reloads"));
-  h.run('SITE = {}; reloads = 0');
+  h.run('SITE = {}; reloads = 0; RELOADING = false');
   fakeDate(h, "2037-12-21T03:00:30Z");
-  tick.fn();
+  tick.fn(); await h.flush();                          // the reload waits for the ISS video to close
   check("with no site zone the browser's own 03:00 still reloads", h.run("reloads") === 1, h.run("reloads"));
 }
 async function testManualTime() {
@@ -220,12 +220,10 @@ async function testLegacyIds() {
   check("legacy: layerSets keys too", S.layerSets["forecast-fields"] === "cloudcover" && !("71" in S.layerSets), JSON.stringify(S.layerSets));
   const pre = JSON.parse(h.run('JSON.stringify(canonPresets({ p: { layers: { "183": 90 }, sets: { "71": "wind" } } }))'));
   check("legacy: presets", pre.p.layers.earthquakes === 90 && pre.p.sets["forecast-fields"] === "wind", JSON.stringify(pre));
-  const man = JSON.parse(h.run(`JSON.stringify(canonManifest({ layers: { "1044": { id: "1044", uses: ["183"] }, "183": { id: "183" } },
-    combos: [{ id: "x-bundle", members: ["1190", "1235"] }] }))`));
+  const man = JSON.parse(h.run(`JSON.stringify(canonManifest({ layers: { "1044": { id: "1044", uses: ["183"] }, "183": { id: "183" } } }))`));
   check("legacy: a manifest still keyed by numbers is re-keyed",
-        man.layers["quake-ripples"].id === "quake-ripples" && man.layers["quake-ripples"].uses[0] === "earthquakes" && man.layers.earthquakes
-        && man.combos[0].id === "x-bundle" && man.combos[0].members.join() === "precip-radar,cyclones-fronts", JSON.stringify(man));
-  h.manifest = { layers: { "1190": { id: "1190" } }, combos: [] };      // an engine that has not been redeployed yet
+        man.layers["quake-ripples"].id === "quake-ripples" && man.layers["quake-ripples"].uses[0] === "earthquakes" && man.layers.earthquakes, JSON.stringify(man));
+  h.manifest = { layers: { "1190": { id: "1190" } } };      // an engine that has not been redeployed yet
   h.run("syncLayers = async () => {}");
   await h.run("fetchManifest()");
   check("legacy: fetchManifest re-keys a manifest published under numbers", h.run('Object.keys(MAN.layers).join() + "|" + MAN.layers["precip-radar"].id') === "precip-radar|precip-radar");

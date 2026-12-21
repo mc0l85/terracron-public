@@ -165,7 +165,7 @@ function wantedUrls() {
   return { img, json };
 }
 function releaseUnwanted({ img, json }) {
-  for (const u of Object.keys(LTEX)) if (!img.has(u)) { gl.deleteTexture(LTEX[u].tex); delete LTEX[u]; }
+  for (const u of Object.keys(LTEX)) if (!img.has(u)) { gl.deleteTexture(LTEX[u].tex); delete LTEX[u]; IMG_CACHE.delete(u); }   // (the decoded image goes with its texture)
   for (const u of Object.keys(LDATA)) if (!json.has(u)) delete LDATA[u];
 }
 async function syncLayers() {

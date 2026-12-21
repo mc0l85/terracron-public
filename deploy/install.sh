@@ -82,7 +82,6 @@ engine_env_dropin() {
 # truncated or re-moded by any install or upgrade (the unit file itself is replaced every time, so
 # it must never hold the token). root:terracron 0640: systemd (root) reads it before starting the
 # service; other local users cannot (Environment= in a unit is visible to all of them via systemctl show).
-# Keep the copy in deploy/install-engine-service.sh identical (deploy/test-install-env.sh checks).
 engine_env_template() {
   cat <<'EOF'
 # TerraCron engine settings, read by systemd (EnvironmentFile= in terracron-engine.service).
@@ -535,8 +534,8 @@ fi
 if [ "$WEB" = 1 ]; then
   echo "== web"
   install -d -m 755 /srv/terracron/www
-  # layers/ belongs to the engine: never delete or overwrite it
-  rsync -rt --delete --exclude /layers/ --chmod=D755,F644 "$SRC/www/" /srv/terracron/www/
+  # layers/ belongs to the engine and isscam/ to the ISS stills service (deploy/isscam): never delete or overwrite them
+  rsync -rt --delete --exclude /layers/ --exclude /isscam/ --chmod=D755,F644 "$SRC/www/" /srv/terracron/www/
 fi
 
 # ---- HTTP (nginx): the map, and the engine's endpoints (served here or proxied to the engine machine)

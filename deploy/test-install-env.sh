@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Dry-run check of the engine's environment file (/etc/terracron/engine.env: the write token and
 # other owner settings). Needs no root and touches nothing outside a temporary directory: it pulls
-# engine_env_file / engine_env_template out of both installers and runs them against a temp root.
+# engine_env_file / engine_env_template out of install.sh and runs them against a temp root.
 # Usage: bash deploy/test-install-env.sh
 set -u
 HERE="$(cd "$(dirname "$0")" && pwd)"
@@ -16,7 +16,7 @@ TOKEN="$(printf '%s-' fixture token built at run time | sed 's/-$//')"      # no
 fns() {   # $1 = installer -> the two shell functions, as text
   sed -n '/^engine_env_template() {/,/^}/p; /^engine_env_file() {/,/^}/p' "$1"
 }
-for inst in install.sh install-engine-service.sh; do
+for inst in install.sh; do
   F="$(fns "$HERE/$inst")"
   CHECK="$inst defines engine_env_template and engine_env_file"
   check bash -c 'grep -q "^engine_env_template() {" <<< "$1" && grep -q "^engine_env_file() {" <<< "$1"' _ "$F"
@@ -43,12 +43,8 @@ for inst in install.sh install-engine-service.sh; do
   CHECK="$inst: the real install gives it to root:terracron";         check grep -Fq 'ENV_OWNER-root:terracron' <<< "$F"
   CHECK="$inst: no errors";                                             check bash -c '[ ! -s "$1" ]' _ "$T/err"
 done
-CHECK="both installers write the same template"
-check bash -c 'diff <(cat "$1/root-install.sh/etc/terracron/engine.env" | grep -v "^TERRACRON_WRITE_TOKEN=") <(grep -v "^TERRACRON_WRITE_TOKEN=" "$1/root-install-engine-service.sh/etc/terracron/engine.env") >/dev/null' _ "$T"
 CHECK="install.sh's engine branch creates it (before the restart)"
 check bash -c 'awk "/^if \\[ \"\\\$ENGINE\" = 1 \\]; then/{e=1} e&&/engine_env_file \"\"/{c=NR} e&&/systemctl restart terracron-engine/{r=NR; e=0} END{exit !(c && r && c<r)}" "$1"' _ "$HERE/install.sh"
-CHECK="install-engine-service.sh creates it before starting the service"
-check bash -c 'awk "/^engine_env_file \"\"/{c=NR} /systemctl enable --now/{r=NR} END{exit !(c && r && c<r)}" "$1"' _ "$HERE/install-engine-service.sh"
 
 # the unit reads the file; the token is never in the unit
 U="$HERE/terracron-engine.service"
@@ -65,7 +61,7 @@ check bash -c 'grep -q "engine_env_dropin > /etc/systemd/system/terracron-engine
 # N6: the template and the docs name the token alphabet the engine enforces (server.py TOKEN_CHARS)
 ALPHA='A-Z a-z 0-9 . _ ~ + / = -'
 CHECK="engine enforces exactly that alphabet";                       check grep -Fq "TOKEN_CHARS = \"$ALPHA\"" "$REPO/engine/terracron_engine/live/server.py"
-for f in deploy/install.sh deploy/install-engine-service.sh SECURITY.md docs/LIVE-API.md; do
+for f in deploy/install.sh SECURITY.md docs/LIVE-API.md; do
   CHECK="$f names the token alphabet ($ALPHA)";                       check grep -Fq "$ALPHA" "$REPO/$f"
 done
 [ "$fail" = 0 ] && echo "TEST_OK" || { echo "TEST_FAILED"; exit 1; }

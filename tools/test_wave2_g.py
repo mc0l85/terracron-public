@@ -182,18 +182,34 @@ RELEASE_FILES = {   # fixture path -> text (None = copy the repo's own file)
     "web/index.html": '<!doctype html><link rel="stylesheet" href="style.css"><script src="app.js"></script>\n',
     "web/style.css": "body { margin: 0; }\n", "web/app.js": "\"use strict\";\n",
     "engine/terracron_engine/__main__.py": "print('engine')\n", "engine/requirements.txt": "requests\n",
-    "engine/tests/test_x.py": "", "deploy/install.sh": "#!/bin/sh\n", "deploy/terracron-engine.service": "[Service]\n",
-    "deploy/kiosk/setup-kiosk.sh": "#!/bin/sh\n", "docs/INSTALL.md": "# Install\n", "docs/USB-KIOSK.md": "# USB\n",
-    "docs/LIVE-API.md": "# Live\n", "docs/LAYER-API.md": "# Layers\n", "docs/img/terracron.png": "PNG fixture\n",
-    "LICENSE": "MIT\n", "NOTICE.md": "# Notice\n", "README.md": "# TerraCron\n", "SECURITY.md": "# Security\n",
+    "engine/tests/test_x.py": "",
 }
+# Everything else the script copies (`cp SRC... DEST` lines) comes from make-release.sh itself, so the
+# fixture cannot go stale when the script gains a file. A file the script names that is missing from the
+# repo is simply absent from the fixture, and the release run then fails (cp: cannot stat).
+# These must be in the archive whatever the script says: a release user installs them.
+MUST_SHIP = ("deploy/isscam/install-isscam.sh", "deploy/isscam/terracron-isscam", "deploy/isscam/terracron-isscam.service",
+             "deploy/install.sh", "deploy/stream/terracron-stream", "deploy/nginx.conf")
+
+
+def script_copies(script_text):
+    """repo files named as sources by the `cp` commands of make-release.sh (no variables, no options)"""
+    out = []
+    for seg in re.findall(r"(?:^|&&|;)[ \t]*cp[ \t]+([^&;|\n]+)", script_text, re.M):
+        toks = shlex.split(seg)
+        if toks and not toks[0].startswith("-"):
+            out += [t for t in toks[:-1] if "$" not in t and (REPO / t).is_file()]
+    return out
 
 
 def release_fixture(root):
     import os
     import shutil
     import subprocess
-    for rel, text in RELEASE_FILES.items():
+    files = dict(RELEASE_FILES)
+    for rel in script_copies((REPO / "deploy/make-release.sh").read_text()):
+        files.setdefault(rel, None)
+    for rel, text in files.items():
         p = root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
         if text is None:
@@ -244,6 +260,9 @@ def release_main():
                                  env=dict(os.environ, TZ="UTC")).stdout.splitlines()
         check("archive entries owned by 0/0", bool(listing) and all(" 0/0 " in l for l in listing), listing[:2])
         check("archive entries carry the commit time (2026-01-02 03:04)", all("2026-01-02 03:04" in l for l in listing), listing[:2])
+        names = {l.split()[-1].split("/", 1)[-1] for l in listing if not l.startswith("d")}
+        for rel in MUST_SHIP:
+            check(f"archive ships {rel}", rel in names, sorted(n for n in names if n.startswith("deploy"))[:12])
         check("no world-writable entry in the archive", not [l for l in listing if l[8] == "w"], listing[:2])
         ww = subprocess.run(["find", str(root / "build/release"), "-perm", "-o+w"], capture_output=True, text=True).stdout.strip()
         check("find build/release -perm -o+w is empty", ww == "", ww[:300])
@@ -312,7 +331,7 @@ def unit_main():
               if p.lstrip("-+").split(":")[0].startswith("/opt")]
     check("nothing under /opt is a mount of its own (the engine swap is by rename)", not pinned, pinned)
     # every writable directory exists before the unit starts (a missing one fails the namespace setup)
-    for script in ("deploy/install-engine-service.sh", "deploy/install.sh"):
+    for script in ("deploy/install.sh",):
         made = set()
         for line in (REPO / script).read_text().splitlines():
             if re.match(r"\s*install -d\b", line):

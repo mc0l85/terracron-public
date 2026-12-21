@@ -62,7 +62,7 @@ let lastServerDoc = null;
 function applySettings(next, fromServer) {      // whole-document replace (server push or reset)
   const prevMode = S.timeMode, prevManual = S.manualTime;
   // "Reload the display" on the settings page bumps reloadNonce
-  if (fromServer && next && next.reloadNonce && next.reloadNonce !== S.reloadNonce) { location.reload(); return; }
+  if (fromServer && next && next.reloadNonce && next.reloadNonce !== S.reloadNonce) { reloadPage(); return; }
   const doc = mergeSettings(DEFAULTS, canonSettings(next)), prev = lastServerDoc, ovr = URL_OVR, was = S;
   S = doc; URL_OVR = {};                         // a reset drops every one-off override
   // A push (the event stream re-sends the document on every reconnect) keeps an override whose key the
@@ -418,6 +418,8 @@ function baseFadeMix() {          // eased 0..1 for this frame; ends the fade (a
   if (p >= 1) { gl.deleteTexture(baseFade.tex); baseFade = null; return 1; }
   return p * p * (3 - 2 * p);
 }
+let texRetry = null, texRetryMs = 5000, texFailed = false;      // a failed map download is tried again after 5 s, then 10 s ... up to 5 min
+const TEX_RETRY_MAX_MS = 300000;
 const TEX_OVL = {};             // night-tab overlays (shipping, aero, ...) by key
 function baseChoice() {
   // an art set this server doesn't have (e.g. a private art pack not installed): use the default map
@@ -443,8 +445,22 @@ async function ensureTextures() {
   const key = c.url + "|" + (pts ? "pinpricks" : c.lights) + "|" + (c.idl || "");
   if (key !== texKey) {
     texKey = key;
-    const [b, l, w] = await Promise.all([loadTexture(c.parts ? await composeParts(c.parts) : c.url, false, c.world), loadTexture(pts ? mechPinpricks(pts, c.world ? null : c.ext) : c.lights),
-                                         c.idl ? whiteCopy(c.idl).then((cv) => textureFrom(cv, false, true)) : null]);
+    let b, l, w;
+    try {
+      [b, l, w] = await Promise.all([loadTexture(c.parts ? await composeParts(c.parts) : c.url, false, c.world), loadTexture(pts ? mechPinpricks(pts, c.world ? null : c.ext) : c.lights),
+                                     c.idl ? whiteCopy(c.idl).then((cv) => textureFrom(cv, false, true)) : null]);
+    } catch (e) {                                   // the download failed: keep the map on screen and try again later (backed off), unless a newer choice took over
+      console.error(e);
+      if (texKey === key) {
+        texKey = "";
+        if (!texBase) { texFailed = true; fail("The map could not be loaded (" + e.message + "); trying again"); }
+        clearTimeout(texRetry); texRetry = setTimeout(() => ensureTextures().catch((e2) => fail(e2.message)), texRetryMs);
+        texRetryMs = Math.min(texRetryMs * 2, TEX_RETRY_MAX_MS);
+      }
+      return;
+    }
+    texRetryMs = 5000;
+    if (texFailed) { texFailed = false; $("error").hidden = true; }
     if (texKey !== key) { gl.deleteTexture(b); gl.deleteTexture(l); if (w) gl.deleteTexture(w); return; }
     if (texBase && c.url !== baseUrl && !baseReducedMotion()) {          // a different map: fade from the one on screen
       if (baseFade) gl.deleteTexture(texBase);                          // mid-fade: keep the fade's outgoing map, drop the half-shown one
@@ -782,7 +798,7 @@ function drawClocks(t) {
 // The film, perforations, drums and deck paint into the overlay canvas; the instruments have their own canvas
 // (#mechcv, over the whole screen) redrawn about 20 times a second, so the heavy map pass keeps its usual pace.
 const MECH_ASPECT = 1.87;                       // widest map window: the same ~4 deg trim top and bottom the full-screen modes use
-const MECH_FILM = "#0e0c0a", MECH_IVORY = "#efe9d8", MECH_MUTED = "#8f8878", MECH_LAMP = "#f1dfb4", MECH_RED = "#e8643c";
+const MECH_FILM = "#0e0c0a", MECH_IVORY = "#efe9d8", MECH_MUTED = "#8f8878", MECH_RED = "#e8643c";
 const MECH_ROLL_MS = 620, MECH_SETTLE_MS = 750, MILES_EQUATOR = 24901.461;
 const MECH_PLACES_CREDIT = "Natural Earth populated places (city lights)";
 const MECH_LABEL = "#a9a290";                    // engraved labels (read from across a room)
@@ -1464,6 +1480,7 @@ function requestDraw() { if (!drawQueued) { drawQueued = true; requestAnimationF
 function draw() {
   if (!texBase || !texLights) return;
   const t = now(), sun = sunPosition(t), moon = moonPosition(t);
+  drawnMinute = Math.floor(t.getTime() / 60000); drawnSig = drawSig();      // what loop() compares with, to know when a draw is due
   const shape = sunShape(t, sun);           // the sun as the plate's day/night line and the sun marker see it; everything else gets `sun`
   if (view.classic) computeView();          // classic motion: the map follows the clock
   drawGL(t, shape, moon);
@@ -1484,14 +1501,30 @@ function draw() {
   nightDim(sun, t);          // display clock, so manual / fast-forward time dims too
   document.body.classList.toggle("gray", !!S.gray);
 }
-let lastFrame = 0;
+// Nothing animated: a pixel can change only as the sun moves (the day/night line, the sun marker, the analemma's ring: 360
+// degrees a day, so worldPx() / 86400 px a second, more on a zoomed map) or as the clock text changes. So the map is drawn
+// when the sun has moved half a pixel, but at most every 10 s on the world map, never slower than the old once a second,
+// and at once when the displayed minute turns. Seconds on the clock and Mechanical mode (its belt and wheels) stay at 1 s.
+const IDLE_MAX_MS = 10000, IDLE_SUN_PX = 0.5;
+function idleMs() {
+  if (S.seconds || isMech()) return 1000;
+  return clamp(IDLE_SUN_PX * 86400000 / (worldPx() * layout.dpr), 1000, IDLE_MAX_MS);
+}
+// Everything a draw reads that is not time and not announced by requestDraw(): checked once a second, as the old
+// loop's redraw would have caught it, so a state change that forgot to ask for a frame shows within a second too.
+const drawSig = () => JSON.stringify(S) + "|" + layout.vw + "x" + layout.vh + "|" + layout.dpr;
+let lastFrame = 0, lastSigAt = 0, drawnMinute = NaN, drawnSig = "", wasAnimated = false;
 function loop(ts) {
   const mechClick = isMech() && mechPoll(ts);               // the belt or the cam just clicked: draw now, then at full pace while it settles
   const animated = animActive() || orbitsActive() || S.timeMode === "fast" || mechRolling() || fading();      // (a base map cross-fade at full pace too)
-  const interval = animated ? 1000 / 30 : 1000;
+  const interval = animated ? 1000 / 30 : idleMs();
   if (isMech()) mechTick(ts);                               // the film margin's instruments, on their own small canvas
-  if (mechClick || ts - lastFrame >= interval - 2) {
-    lastFrame = ts;
+  let due = mechClick || ts - lastFrame >= interval - 2 || (wasAnimated && !animated)      // (the last frame after an animation ends)
+    || (!animated && Math.floor(now().getTime() / 60000) !== drawnMinute);
+  if (!due && ts - lastSigAt >= 1000) { lastSigAt = ts; due = drawSig() !== drawnSig; }
+  wasAnimated = animated;
+  if (due) {
+    lastFrame = lastSigAt = ts;
     draw();
     stepAnimations(now(), ts);     // anim.js: particles, strikes, ripples on the #anim canvas
   }
@@ -1562,10 +1595,28 @@ function wallHM(d) {
 }
 setInterval(() => {
   const d = new Date(), w = wallHM(d);
-  if (S.dailyReload && w.h === 3 && w.m === 0 && Date.now() - BOOTED > 3600e3) location.reload();
+  if (S.dailyReload && w.h === 3 && w.m === 0 && Date.now() - BOOTED > 3600e3) reloadPage();
 }, 30000);
+// Reload the page, but first close the ISS video and give the browser a moment to let go of it. A UC Cast
+// (Android WebView) that reloaded with the video still playing came back with the video downloading but never
+// drawn (a black box) until the whole browser was restarted: the old player kept the device's video decoder.
+let RELOADING = false;
+function reloadPage() {
+  if (RELOADING) return;
+  RELOADING = true;
+  const f = document.getElementById("pip"), v = f && f.querySelector("iframe");
+  if (v) v.src = "about:blank";
+  if (f) f.remove();
+  setTimeout(() => location.reload(), 2000);
+}
 
 // ---------- boot ----------
+// An error while the page starts (the server is down, a half-sent file) is tried again after 5 s, then 10 s ... up to 5 min,
+// so a display left alone comes back by itself and a permanent error stays quiet. What is wired once (listeners, loop,
+// timers) is wired once, however many tries it takes.
+let bootTries = 0, glReady = false;
+const WIRED = new Set();
+function once(name, fn) { if (!WIRED.has(name)) { WIRED.add(name); fn(); } }
 async function main() {
   if (PARAMS.has("kiosk")) document.body.classList.add("kiosk");
   lsSet("terracron.display", DISPLAY);
@@ -1581,11 +1632,11 @@ async function main() {
     for (const k of ["shipping", "aero", "pollution", "population", "dark", "lights", "center"]) if (PARAMS.has(k)) overrideSetting(k, +PARAMS.get(k));
     if (PARAMS.has("time")) { overrideSetting("timeMode", "manual"); overrideSetting("manualTime", PARAMS.get("time")); }
     resetClock();
-    if (!initGL()) return;
+    if (!glReady) { if (!initGL()) return; glReady = true; }
     computeView(); computeLayout(); applyTextStyles();
     await ensureTextures();
     draw();
-    window.addEventListener("resize", () => { computeView(); computeLayout(); resetAnimations(); requestDraw(); });
+    once("resize", () => window.addEventListener("resize", () => { computeView(); computeLayout(); resetAnimations(); requestDraw(); }));
     await fetchManifest();
     if (PARAMS.has("layers")) {                 // e.g. ?layers=precip-radar,temperature — kiosk presets and screenshots
       const lay = {};
@@ -1593,13 +1644,18 @@ async function main() {
       overrideSetting("layers", lay);
       await syncLayers();
     }
-    setInterval(fetchManifest, MANIFEST_EVERY_MS);
+    once("manifest", () => setInterval(fetchManifest, MANIFEST_EVERY_MS));
     scheduleTimers();
-    liveConnect();                              // live.js
-    requestAnimationFrame(loop);
-    setTimeout(() => $("hint").classList.add("gone"), 8000);
+    once("live", liveConnect);                  // live.js
+    once("loop", () => requestAnimationFrame(loop));
+    once("hint", () => setTimeout(() => $("hint").classList.add("gone"), 8000));
     await waitForLayerTextures();
     draw();
     window.TERRACRON_READY = true;
-  } catch (e) { fail("TerraCron failed to start: " + e.message); console.error(e); }
+    bootTries = 0; $("error").hidden = true;
+  } catch (e) {
+    const wait = Math.min(5 * 2 ** bootTries++, 300);
+    fail("TerraCron failed to start: " + e.message + " (trying again in " + wait + " s)"); console.error(e);
+    setTimeout(main, wait * 1000);
+  }
 }

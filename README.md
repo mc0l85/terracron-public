@@ -212,10 +212,9 @@ The first layers (M2). A layer id is a lower-case slug; settings, presets, `?lay
 | precip-radar | Rain and snow radar | RainViewer public API (single "Universal Blue" scheme) | 10 min |
 | satellite-ir-bw / satellite-ir-color / satellite-water-vapor | Satellite IR B/W, IR color, water-vapor imagery | NOAA GMGSI global geostationary mosaic (AWS) | hourly, ~40 min latency |
 | satellite-clouds | Satellite clouds (geocolor-style: visible by day, IR by night) | NOAA GMGSI | hourly |
-| satellite-clouds-radar | Satellite Imagery = satellite-clouds + precip-radar (menu bundle) | — | — |
 | temperature | Temperature 2 m (°F) | NOAA GFS 0.25° via AWS, one GRIB2 message by byte range | hourly forecast step |
 | earthquakes | Earthquakes M2.5+ past week + plate boundaries | USGS GeoJSON; PB2002 (Bird 2003) | 5 min |
-| fires-24h | Fires, last 24 h | NASA FIRMS VIIRS NOAA-20 open CSV (no key) | ~hourly, ~3 h latency |
+| fires-24h | Fires, last 24 h | NASA FIRMS VIIRS open CSVs of NOAA-20, NOAA-21 and Suomi NPP (no key) | ~hourly, ~3 h latency |
 | solar-terrestrial | Solar-terrestrial panel + aurora forecast | NOAA SWPC | 15 min |
 | muf-3000km | MUF 3000 km + ionosonde readings | prop.kc2g.com assimilated map (GIRO, NOAA) | 15 min |
 | population-density | People per square mile (2020 estimate) | NASA SEDAC GPW v4 via NASA GIBS, CC BY 4.0 | static, rechecked every 90 days |

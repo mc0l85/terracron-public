@@ -103,21 +103,53 @@ def write_manifest(man):
     _write_atomic(MANIFEST, json.dumps(man, indent=1).encode(), fsync=False)
 
 
-def gc(man):
-    """Delete assets no manifest entry references, once they are old enough."""
-    refs = set()
+def referenced(obj, refs=None):
+    """The set of asset paths ("layers/img/<name>") named anywhere inside a manifest (or one layer entry)."""
+    refs = set() if refs is None else refs
+    if isinstance(obj, str):
+        if obj.startswith("layers/"):
+            refs.add(obj)
+    elif isinstance(obj, dict):
+        for x in obj.values():
+            referenced(x, refs)
+    elif isinstance(obj, list):
+        for x in obj:
+            referenced(x, refs)
+    return refs
 
-    def walk(v):
-        if isinstance(v, str) and v.startswith("layers/"):
-            refs.add(v)
-        elif isinstance(v, dict):
-            for x in v.values():
-                walk(x)
-        elif isinstance(v, list):
-            for x in v:
-                walk(x)
-    walk(man)
-    cutoff = time.time() - KEEP_UNREFERENCED_S
+
+def assets_present(entry):
+    """False when a file a layer's manifest entry points at is missing or zero-length: a layer that skips
+    a render because its source did not change must render again then, or the page keeps a dead URL."""
+    for ref in referenced(entry):
+        try:
+            if (WEB_ROOT / ref).stat().st_size == 0:
+                return False
+        except OSError:
+            return False
+    return True
+
+
+UNREF = LAYERS / ".unref.json"      # {"img/<name>": when gc first saw it unreferenced}
+
+
+def _read_unref():
+    try:
+        d = json.loads(UNREF.read_text())
+        return {k: float(v) for k, v in d.items()}
+    except (OSError, ValueError, AttributeError, TypeError):
+        return {}                                   # lost or unreadable: every clock starts now (keep when unsure)
+
+
+def gc(man):
+    """Delete assets no manifest entry references, once they have been unreferenced for KEEP_UNREFERENCED_S
+    (a page may still hold the manifest that named them). The clock is the first gc pass that saw the file
+    unreferenced (kept in UNREF, so it survives a restart; at most one entry per unreferenced file), or the
+    file's mtime when put_bytes touched it later (a content hash that is published again)."""
+    refs = referenced(man)
+    now = time.time()
+    seen = _read_unref()
+    keep = {}
     removed = 0
     for kind in ("img", "data"):
         d = LAYERS / kind
@@ -125,12 +157,19 @@ def gc(man):
             continue
         for p in d.iterdir():
             if f"layers/{kind}/{p.name}" in refs:
-                continue
+                continue                           # referenced: no clock (a later unreferencing starts one)
+            key = f"{kind}/{p.name}"
+            first = min(seen.get(key, now), now)
             with _assets_lock():                       # re-check the age under the lock: put_bytes may have just touched it
                 try:
-                    if p.stat().st_mtime < cutoff:
+                    if now - max(first, p.stat().st_mtime) >= KEEP_UNREFERENCED_S:
                         p.unlink()
                         removed += 1
+                    else:
+                        keep[key] = first
                 except FileNotFoundError:
                     pass
+    if keep != seen:
+        with contextlib.suppress(OSError):
+            _write_atomic(UNREF, json.dumps(keep).encode(), fsync=False)
     return removed

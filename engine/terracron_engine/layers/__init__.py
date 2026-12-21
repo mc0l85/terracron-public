@@ -1,5 +1,5 @@
 """Layer registry: every module in this package that defines LAYERS (and
-optionally COMBOS / DROPPED) is picked up automatically, so a new layer family
+optionally DROPPED) is picked up automatically, so a new layer family
 is one new file."""
 import importlib
 import logging
@@ -7,7 +7,7 @@ import pkgutil
 
 log = logging.getLogger("terracron")
 
-ALL, COMBOS, DROPPED = [], [], {}
+ALL, DROPPED = [], {}
 BROKEN = {}          # module -> import error (shown on the status page instead of crashing the engine)
 
 for _m in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
@@ -20,7 +20,6 @@ for _m in sorted(pkgutil.iter_modules(__path__), key=lambda m: m.name):
         log.error("layer module %s failed to import: %s", _m.name, BROKEN[_m.name])
         continue
     ALL.extend(getattr(_mod, "LAYERS", []))
-    COMBOS.extend(getattr(_mod, "COMBOS", []))
     DROPPED.update(getattr(_mod, "DROPPED", {}))
 
 _seen = set()

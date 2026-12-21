@@ -261,10 +261,6 @@ function control(it) {
       ctl.prepend(s);
       return ctl;
     }
-    case "combo": {
-      const on = it.members.every((m) => opacityOf(m) > 0);
-      return sw(on, () => { for (const m of it.members) { if (on) delete S.layers[m]; else S.layers[m] = layerDefault(m); } redraw(); });
-    }
     case "set": {
       const sel = el("select", { "aria-label": it.label, onchange: (e) => { S.layerSets[it.id] = e.target.value; redraw(); } });
       const cur = S.layerSets[it.id] || it.options[0][0];
@@ -766,7 +762,7 @@ function renderNow() {
     if (r.section) { g = r.section.replace(/^Layers( · )?/, "") || "Layers"; groups[g] = groups[g] || []; continue; }
     if (r.type === "layer") { lrows[r.id] = [r]; groups[g].push(r.id); }
     else if ((r.type === "set" || r.type === "setmany") && lrows[r.id]) lrows[r.id].push(r);
-    else groups[g].push(r);                                  // combos, "engine not reachable"
+    else groups[g].push(r);                                  // "engine not reachable"
   }
   const K = (key) => { const r = byKey[key]; if (!r) return null; used.add(key); return TWIN[key] ? twinRow(r) : schemaRow(r); };
   const L = (id, label) => (lrows[id] || []).map((r, i) => schemaRow(i === 0 && label ? { ...r, label } : r));
@@ -786,7 +782,7 @@ function renderNow() {
     { look: looks(["clock.local", "clock.utc", "clock.date", "clock.utcdate", "header"]) });
   C("sky", "Sun, moon & night", [["sun", "analemma", "dark", "line", "twilight", "greyline", "blend", "lights", "lightsCurve", ...Object.keys((SETS && SETS.overlays) || {}),
     "moon", "moonOpacity", "moonFuzz", "moonFill", "moonHue"].map(K), L(LID.lunarPhase, "Moon phase panel")], { look: looks(["sun", "analemma", "moon.glyph"]) });
-  C("sats", "Satellites", [groupRows("Orbits"), L(LID.issCameras), K("pipStream"), K("pipSize"), K("pipCorner"), Object.entries(SAT_KEYS).map(([k, n]) => (sats[k] ? satRow(k, n, sats[k]) : null))], {
+  C("sats", "Satellites", [groupRows("Orbits"), L(LID.issCameras), K("pipStream"), K("pipPlayer"), K("pipSize"), K("pipCorner"), Object.entries(SAT_KEYS).map(([k, n]) => (sats[k] ? satRow(k, n, sats[k]) : null))], {
     look: satLookRows(), lookIds: Object.keys(SAT_KEYS).flatMap((k) => SAT_PARTS.map((p) => `sat.${k}.${p}`)) });
   C("ham", "Ham radio & space weather", [groupRows("Space & ham"), K("hamCall"), K("hamPaths"), bandsRow(bands[0] && bands[0].need)],
     { look: [...looks(["ham.path", "ham.spot", "ham.label", "ham.bands"]), ...layerLooks("Space & ham")] });

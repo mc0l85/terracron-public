@@ -1,12 +1,15 @@
 """Persistent control-page state under $TERRACRON_STATE: per-display settings,
 named presets, and the site document (home, callsign, units, notifications).
 Every write is atomic (temp file + rename); every document is validated here."""
+import contextlib
 import hashlib
 import ipaddress
 import json
+import logging
 import math
 import os
 import re
+import shutil
 import socket
 import threading
 import time
@@ -17,6 +20,7 @@ from pathlib import Path
 
 from ..layer_ids import canon_keys, canon_sets
 
+log = logging.getLogger("terracron")
 DISPLAY_RE = re.compile(r"^[a-z0-9-]{1,32}$")
 LAYER_ID_RE = re.compile(r"^(?:[a-z][a-z0-9-]{1,31}|[0-9]{1,6})$")   # a slug; or an old catalog number, translated on write and read
 COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
@@ -393,7 +397,7 @@ SETTINGS_SPEC = {
     "callsignX": _rng("callsignX", -1920, 1920), "callsignY": _rng("callsignY", -1080, 1080),
     "callsignSlashZero": _bool("callsignSlashZero"),
     "pipSize": _rng("pipSize", 0, 100), "pipCorner": _pick("pipCorner", "br", "bl", "tr", "tl"),
-    "pipStream": _pick("pipStream", "hd", "live", "swap"),
+    "pipStream": _pick("pipStream", "hd", "live", "swap"), "pipPlayer": _pick("pipPlayer", "video", "frames"),
     # time
     "h24": _bool("h24"), "seconds": _bool("seconds"), "utc": _bool("utc"), "utc12": _bool("utc12"),
     "dateFmt": _pick("dateFmt", "long", "numeric", "iso", "day"), "clockPos": _pick("clockPos", "top", "middle", "bottom"),
@@ -465,11 +469,31 @@ class State:
         self.lock = threading.Lock()
         if not (self.root / "presets.json").exists() or self._read(self.root / "presets.json", None) == OLD_SEED_PRESETS:
             self._write(self.root / "presets.json", DEFAULT_PRESETS)
-        self._site = self._read(self.root / "site.json", None)
+        self._site = self._load_site()
+
+    def _load_site(self):
+        """site.json as validated; a file that fails is copied to site.json.bad (one name, overwritten, so
+        it never accumulates) and logged, and the fields that pass on their own are kept: the next save
+        must not turn a bad file into an empty home and callsign."""
+        path = self.root / "site.json"
+        doc = self._read(path, None)
+        if doc is None and not path.exists():
+            return json.loads(json.dumps(DEFAULT_SITE))
         try:
-            self._site = validate_site(self._site) if self._site is not None else json.loads(json.dumps(DEFAULT_SITE))
-        except Invalid:
-            self._site = json.loads(json.dumps(DEFAULT_SITE))
+            if doc is None:
+                raise Invalid("not a JSON document")
+            return validate_site(doc)
+        except Invalid as ex:
+            log.error("%s is not valid (%s): kept as %s.bad, using the fields that pass", path, ex, path.name)
+            with contextlib.suppress(OSError):
+                shutil.copyfile(path, path.with_name(path.name + ".bad"))
+        out = json.loads(json.dumps(DEFAULT_SITE))
+        for k, v in (doc.items() if isinstance(doc, dict) else ()):
+            try:
+                out[k] = validate_site({k: v})[k]
+            except (Invalid, KeyError):
+                pass
+        return out
 
     @staticmethod
     def _read(path, default):

@@ -359,19 +359,31 @@ function updatePip() {
   const want = layerOn(LID.issCameras) && l && (l.embed || (l.config && l.config.embed));
   let f = $("pip");
   if (!want) { if (f) f.remove(); PIPH.src = null; return; }
-  const st = l.streams || {}, feed = st[pipFeed(st, S.pipStream, Date.now())];
+  const st = l.streams || {}, feedKey = pipFeed(st, S.pipStream, Date.now()), feed = st[feedKey];
+  const frames = S.pipPlayer === "frames";    // stills from the server instead of the video player (pipFrame)
+  if (f && (f.firstChild && f.firstChild.tagName === "IMG") !== frames) { f.remove(); f = null; }
   if (!f) {                                   // the video over a small caption tab
     f = el("div", "pip");
     f.id = "pip";
-    const v = document.createElement("iframe");
-    v.allow = "autoplay; encrypted-media"; v.title = "Live view from the International Space Station";
-    v.addEventListener("load", () => { if (PIPH.src && v.dataset.src === PIPH.src) PIPH.loaded = true; });
+    const v = document.createElement(frames ? "img" : "iframe");
+    if (frames) v.alt = "Live view from the International Space Station";
+    else {
+      v.allow = "autoplay; encrypted-media"; v.title = "Live view from the International Space Station";
+      v.addEventListener("load", () => { if (PIPH.src && v.dataset.src === PIPH.src) PIPH.loaded = true; });
+    }
     f.append(v, el("div", "pip-note", "ISS live · NASA"));          // the NASA credit, as a small label on the picture's corner
+    const night = el("div", "pip-night"); night.hidden = true; f.append(night);   // orbital night label (pipNight)
+    if (frames) { const stale = el("div", "pip-stale"); stale.hidden = true; f.append(stale); }   // "No new picture for N min" (pipStale)
     $("stage").appendChild(f);
     PIPH.src = null;                           // a new frame: the check starts over
   }
-  const src = pipHealthOn() ? pipPick(l, st) : (feed && feed.embed) || l.embed || l.config.embed;
   const v = f.firstChild;
+  if (frames) {
+    if (!feed) { f.style.display = "none"; return; }
+    f.style.display = "";
+    if (v.dataset.feed !== feedKey) { v.dataset.feed = feedKey; PIPF.key = null; PIPF.at = Date.now(); pipFrame(); }   // a new feed: fetch its picture now
+  } else {
+  const src = pipHealthOn() ? pipPick(l, st) : (feed && feed.embed) || l.embed || l.config.embed;
   // the source comes from the manifest: only an https page is loaded (never javascript:, data: or plain http); anything else leaves the box empty and hidden
   let safe = false;
   try { safe = new URL(src).protocol === "https:"; } catch (e) { /* not a URL */ }
@@ -379,6 +391,7 @@ function updatePip() {
   f.style.display = "";
   // no referrerPolicy here: the video host refuses an embed that sends no referrer (player error 153)
   if (v.dataset.src !== src) { v.src = src; v.dataset.src = src; }
+  }
   f.style.opacity = (opacityOf(LID.issCameras) / 100).toFixed(2);
   const w = Math.min(60, Math.max(10, +S.pipSize || 26)), [x, y] = PIP_CORNER[S.pipCorner] || PIP_CORNER.br;
   Object.assign(f.style, { width: w + "vw", left: "", right: "", top: "", bottom: "" });
@@ -404,7 +417,118 @@ function updatePip() {
     if (h <= hi - lo || h <= 0) break;
     f.style.width = (ww = Math.max(10, ww * (hi - lo) / h - 0.1)).toFixed(1) + "vw";
   }
+  pipNight();
 }
+
+// The "frames" player (S.pipPlayer): a still of the chosen NASA stream from this server (deploy/isscam keeps
+// /isscam/hd.jpg and live.jpg, a new one about every 60 s: roughly one "view bubble", the stretch of Earth the
+// station can see at once). The picture is checked cheaply every PIP_CHECK_MS (a HEAD request: Last-Modified
+// and Content-Length); only when it really changed is the new picture downloaded, off-screen, and then
+// cross-faded in over PIP_FADE_MS with a plain opacity transition between two stacked images. The old one is
+// dropped after the fade. Nothing here touches the map. For screens whose browser downloads the video but
+// draws it as a solid black box (a UC Cast's Android WebView): no video decoder is used.
+const PIP_CHECK_MS = 15000, PIP_FADE_MS = 2000, PIP_STALE_MS = 240000;   // check, fade, "no new picture" after 4 min
+const PIPF = { key: null, at: 0, fade: null, loading: null };         // key: the picture on screen (Last-Modified + length)
+function pipHead(url, done) {                 // done({ key, mod, date }) or done(null) when the picture cannot be read
+  const x = new XMLHttpRequest();
+  x.open("HEAD", url);
+  x.setRequestHeader("Cache-Control", "no-cache");
+  x.timeout = 10000;
+  x.onload = () => {
+    const lm = x.getResponseHeader("Last-Modified"), mod = Date.parse(lm), date = Date.parse(x.getResponseHeader("Date"));
+    done(x.status === 200 && lm ? { key: lm + "|" + (x.getResponseHeader("Content-Length") || ""), mod: isNaN(mod) ? null : mod, date: isNaN(date) ? null : date } : null);
+  };
+  x.onerror = x.ontimeout = () => done(null);
+  x.send();
+}
+function pipStale(f, ageMs) {                 // the picture is older than a few intervals: say so, in the corner
+  const n = f.querySelector(".pip-stale");
+  if (!n) return;
+  if (ageMs > PIP_STALE_MS) { n.textContent = "No new picture for " + Math.round(ageMs / 60000) + " min"; n.hidden = false; }
+  else n.hidden = true;
+}
+function pipShow(f, n) {                      // n: a loaded Image; the first picture appears at once, later ones fade in
+  if (PIPF.fade) PIPF.fade();                  // a fade still running ends at once
+  const old = f.firstChild;
+  n.alt = old.alt; n.dataset.feed = old.dataset.feed;
+  if (!old.src) { old.src = n.src; return; }
+  n.className = "pip-fade";
+  f.insertBefore(n, old.nextSibling);
+  void n.offsetWidth;                          // lay the faded-out picture out before it is faded in
+  n.className = "pip-fade pip-in";
+  let timer = 0;
+  const end = () => {
+    clearTimeout(timer); PIPF.fade = null;
+    n.className = "";
+    if (old.parentNode === f) f.removeChild(old);
+  };
+  PIPF.fade = end;
+  n.addEventListener("transitionend", end);    // not a 2 s timer: a slow screen starts the fade late, and the box would go blank
+  timer = setTimeout(end, PIP_FADE_MS + 8000);  // (the browser never said so: finish anyway)
+}
+function pipFrame() {
+  const f = $("pip"), v = f && f.firstChild;
+  if (!v || v.tagName !== "IMG" || !v.dataset.feed) return;
+  const feed = v.dataset.feed, url = "/isscam/" + feed + ".jpg";
+  if (PIPF.loading && PIPF.loading.feed === feed && Date.now() - PIPF.loading.t < 60000) return;   // a download is still running
+  pipHead(url, (h) => {
+    const cur = $("pip"), cv = cur && cur.firstChild;
+    if (!cv || !cv.dataset || cv.dataset.feed !== feed) return;            // the feed changed or the box went away meanwhile
+    const now = Date.now();
+    pipStale(cur, h && h.mod !== null ? (h.date || now) - h.mod : now - PIPF.at);
+    if (!h || h.key === PIPF.key) return;                                  // unreadable, or the picture already shown
+    const n = new Image();
+    PIPF.loading = { feed, t: now };
+    n.onerror = () => { PIPF.loading = null; };
+    n.onload = () => {
+      PIPF.loading = null;
+      const c = $("pip"), fv = c && c.firstChild;
+      if (!fv || !fv.dataset || fv.dataset.feed !== feed) return;
+      PIPF.key = h.key; PIPF.at = Date.now();
+      pipShow(c, n);
+    };
+    n.src = url + "?v=" + encodeURIComponent(h.key);
+  });
+}
+setInterval(pipFrame, PIP_CHECK_MS);
+
+// Orbital night: for about 35 of every 92 minutes the ISS is in Earth's shadow and both NASA cameras send a
+// near-black picture, which on a wall display looks like a broken player. The box then says so, with the
+// minutes to orbital sunrise. Shadow test: the station is behind the Earth (away from the sun) and within one
+// Earth radius of the Earth-sun line (cylindrical shadow; the penumbra is under a minute wide).
+const EARTH_R_KM = 6371;
+function issRec() {
+  const s = satList().find((x) => x.key === "iss" || /^ISS\b|ZARYA/.test(x.name));
+  return s ? s.rec : null;
+}
+function issInShadow(rec, date) {
+  const pv = satellite.propagate(rec, date);
+  if (!pv || !pv.position) return null;
+  const p = pv.position, sp = sunPosition(date);                 // sp.lat = declination, sp.ra (radians)
+  const s = { x: Math.cos(sp.lat) * Math.cos(sp.ra), y: Math.cos(sp.lat) * Math.sin(sp.ra), z: Math.sin(sp.lat) };
+  const d = p.x * s.x + p.y * s.y + p.z * s.z;                   // km along the sun direction (both in the equatorial frame)
+  if (d > 0) return false;
+  return Math.hypot(p.x - d * s.x, p.y - d * s.y, p.z - d * s.z) < EARTH_R_KM;
+}
+function issNight(date) {                     // null = unknown (no orbit data), else { dark, sunriseMin }
+  let rec = null;
+  try { rec = typeof satellite !== "undefined" ? issRec() : null; } catch (e) { /* no orbit data yet */ }
+  if (!rec) return null;
+  const t = date.getTime(), dark = issInShadow(rec, date);
+  if (dark === null) return null;
+  if (!dark) return { dark: false };
+  for (let m = 0.5; m <= 60; m += 0.5) if (issInShadow(rec, new Date(t + m * 60000)) === false) return { dark: true, sunriseMin: Math.ceil(m) };
+  return { dark: true, sunriseMin: null };
+}
+function pipNight() {
+  const f = $("pip"), n = f && f.querySelector && f.querySelector(".pip-night");
+  if (!n) return;
+  const st = issNight(new Date());
+  if (!st || !st.dark) { n.hidden = true; return; }
+  n.textContent = "Orbital night: the ISS is in Earth's shadow" + (st.sunriseMin ? "\nDaylight in " + st.sunriseMin + " min" : "");
+  n.hidden = false;
+}
+setInterval(pipNight, 20000);
 // Down-stream check (URL ?pipcheck=1; off by default, so the picture behaves exactly as before until the owner turns
 // it on). The page cannot look inside the cross-origin video, and the player's own state-message API is not used
 // (an earlier stall watchdog built on it was removed on purpose: test_web_settings checks it stays gone). What is

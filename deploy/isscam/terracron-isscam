@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# terracron-isscam: keep a still frame of each of NASA's ISS streams on disk, for displays whose browser
+# cannot draw the video. A UC Cast (Android WebView) drew the YouTube player as a solid black box while the
+# stream downloaded; a display set to the "frames" player shows these pictures instead (web/sky.js, setting
+# pipPlayer), cross-fading to each new one, with no video decoder involved.
+#
+# One picture per feed every TERRACRON_ISSCAM_EVERY seconds (default 60). Each grab opens the stream, decodes
+# ONE frame and disconnects: nothing runs between grabs. The stream ids come from the engine's manifest (layer
+# iss-cameras: streams.hd, streams.live). The resolved stream address (yt-dlp) is reused until it is HOURS old
+# or a grab fails with it (YouTube's expire after ~6 h), so yt-dlp does not run for every grab. A grab is
+# written to a hidden file and renamed over <dir>/<feed>.jpg only when it is a complete JPEG (a reader never
+# sees half a picture); a failed grab keeps the old picture, is logged, and is retried after RETRY seconds,
+# doubling up to EVERY. A hung yt-dlp, ffmpeg or curl is killed after TIMEOUT seconds.
+#
+# Settings (environment):
+#   TERRACRON_ISSCAM_SERVER   map server, default http://127.0.0.1
+#   TERRACRON_ISSCAM_DIR      output folder, default /srv/terracron/www/isscam (served as /isscam/)
+#   TERRACRON_ISSCAM_EVERY    seconds between pictures, default 60
+#   TERRACRON_ISSCAM_HOURS    re-resolve the stream address at least this often, default 2
+#   TERRACRON_ISSCAM_RETRY    seconds before the first retry of a failed grab, default 30
+#   TERRACRON_ISSCAM_TIMEOUT  seconds before a stuck yt-dlp / ffmpeg is killed, default 60
+set -u
+SERVER=${TERRACRON_ISSCAM_SERVER:-http://127.0.0.1}
+OUT=${TERRACRON_ISSCAM_DIR:-/srv/terracron/www/isscam}
+EVERY=${TERRACRON_ISSCAM_EVERY:-60}
+HOURS=${TERRACRON_ISSCAM_HOURS:-2}
+RETRY=${TERRACRON_ISSCAM_RETRY:-30}
+TMO=${TERRACRON_ISSCAM_TIMEOUT:-60}
+
+ic_log() { echo "terracron-isscam: $*" >&2; }
+
+# the YouTube id of one feed (hd or live) from the manifest, or nothing
+ic_id() {
+  curl -fsS --max-time "$TMO" "$SERVER/layers/manifest.json" | python3 -c '
+import json, re, sys
+feed = sys.argv[1]
+try:
+    m = json.load(sys.stdin)
+except ValueError:
+    sys.exit(0)
+L = m.get("layers") or []
+L = L.values() if isinstance(L, dict) else L
+for l in L:
+    if l.get("id") == "iss-cameras":
+        e = ((l.get("streams") or {}).get(feed) or {}).get("embed") or ""
+        r = re.search(r"/embed/([A-Za-z0-9_-]{11})", e)
+        if r:
+            print(r.group(1))
+' "$1"
+}
+
+# one complete frame of $2 (a stream address) into $1, or failure
+ic_grab() {
+  local tmp=$1 url=$2
+  rm -f "$tmp"
+  timeout -k 5 "$TMO" ffmpeg -nostdin -loglevel error -i "$url" -an -sn -frames:v 1 -vf scale=854:-2 -q:v 4 \
+    -f image2 -y "$tmp" </dev/null || return 1
+  [ -s "$tmp" ] && [ "$(head -c2 "$tmp" | od -An -tx1 | tr -d ' \n')" = ffd8 ] \
+    && [ "$(tail -c2 "$tmp" | od -An -tx1 | tr -d ' \n')" = ffd9 ]
+}
+
+ic_feed() {
+  local feed=$1 id url="" at=0 fails=0 t0 wait tmp
+  tmp="$OUT/.$feed.tmp.jpg"
+  while true; do
+    if [ -n "$url" ] && [ $((SECONDS - at)) -ge $((HOURS * 3600)) ]; then url=""; fi
+    if [ -z "$url" ]; then
+      id=$(ic_id "$feed")
+      if [ -z "$id" ]; then ic_log "$feed: no stream in the manifest"
+      else
+        url=$(timeout -k 5 "$TMO" yt-dlp --no-update --quiet --no-warnings -g -f "bv*[height<=480]/bv*/best" "https://www.youtube.com/watch?v=$id" 2>/dev/null </dev/null | head -1)
+        if [ -z "$url" ]; then ic_log "$feed: could not resolve $id"; else at=$SECONDS; ic_log "$feed: $id"; fi
+      fi
+    fi
+    t0=$SECONDS                  # the interval runs from the start of a grab, not of the address lookup
+    if [ -n "$url" ] && ic_grab "$tmp" "$url" && mv -f "$tmp" "$OUT/$feed.jpg"; then
+      fails=0
+      wait=$((EVERY - (SECONDS - t0)))
+    else
+      [ -n "$url" ] && ic_log "$feed: grab failed, keeping the old picture"
+      rm -f "$tmp"; url=""          # the address may have expired: resolve again next time
+      fails=$((fails + 1))
+      wait=$((RETRY << (fails - 1 > 6 ? 6 : fails - 1)))
+      [ "$wait" -gt "$EVERY" ] && wait=$EVERY
+    fi
+    [ "$wait" -ge 1 ] || wait=1
+    sleep "$wait"
+  done
+}
+
+mkdir -p "$OUT" || exit 1
+ic_feed hd &
+ic_feed live &
+trap 'kill 0' TERM INT
+wait

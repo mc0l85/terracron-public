@@ -173,14 +173,16 @@ function liveResubscribe() { liveConnect(); }
 // Items dropped by the server's per-layer cap are not announced, so age spots out
 // here too; NWS alerts (window_s null) stay until `remove` or their `expires`.
 function prune() {
+  let gone = false;
   const nowS = Date.now() / 1000;
   for (const [lid, m] of Object.entries(LIVE)) {
     const l = MAN && MAN.layers[lid];
     const win = l && l.config && "window_s" in l.config ? l.config.window_s : LIVE_WINDOW_S;
     for (const [id, it] of m) {
-      if ((it.expires && it.expires < nowS) || (win !== null && it.t < nowS - win)) m.delete(id);
+      if ((it.expires && it.expires < nowS) || (win !== null && it.t < nowS - win)) { m.delete(id); gone = true; }
     }
   }
+  if (gone) requestDraw();                          // the map is not redrawn every second when idle: ask for the frame that drops them
 }
 setInterval(prune, 60000);
 

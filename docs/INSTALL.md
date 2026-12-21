@@ -304,6 +304,29 @@ seconds apart, with no limit), and stops Xvfb, Chromium and ffmpeg together. `su
 terracron-stream` changes anything else, for example `CPUQuota=`. The stream and the engine run
 side by side: separate users, no shared ports, and the stream starts after nginx and the engine.
 
+## ISS camera stills (the "frames" player)
+
+The ISS box can show a still of NASA's stream, a new one about every minute (the page cross-fades to
+it over 2 seconds), instead of the YouTube video player: a display set to the "frames" player (setting `pipPlayer`) needs no video decoder, which
+some TV sticks lack (they draw a black box). This server must make the stills. On the machine that
+serves the map, as root, with `ffmpeg` and `yt-dlp` installed from your distribution:
+
+```
+sudo bash deploy/isscam/install-isscam.sh
+```
+
+It creates the user `terracron-isscam` and the service `terracron-isscam`, which writes
+`/srv/terracron/www/isscam/hd.jpg` and `live.jpg` (served as `/isscam/`) and reads the stream ids from
+the engine's layer manifest on `http://127.0.0.1`. Each grab opens the stream, decodes one frame and
+disconnects, so nothing runs between grabs; a failed grab keeps the old picture and is retried after
+30 seconds. The page says "No new picture for N min" when the picture is more than 4 minutes old. Settings go in `sudo systemctl edit
+terracron-isscam` as `Environment=` lines: `TERRACRON_ISSCAM_SERVER` (a map server elsewhere),
+`TERRACRON_ISSCAM_DIR`, `TERRACRON_ISSCAM_EVERY` (seconds between pictures, default 60),
+`TERRACRON_ISSCAM_HOURS` (how long a resolved stream address is reused, default 2),
+`TERRACRON_ISSCAM_RETRY` (seconds before retrying a failed grab, default 30) and `TERRACRON_ISSCAM_TIMEOUT`
+(seconds before a stuck yt-dlp or ffmpeg is killed, default 60). Watch it with
+`journalctl -u terracron-isscam -f`. `deploy/install.sh` leaves the `isscam/` folder alone on upgrades.
+
 ## Troubleshooting
 
 The installer checks the machine before it changes anything, and each failure names its fix. The
