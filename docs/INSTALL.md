@@ -304,6 +304,13 @@ seconds apart, with no limit), and stops Xvfb, Chromium and ffmpeg together. `su
 terracron-stream` changes anything else, for example `CPUQuota=`. The stream and the engine run
 side by side: separate users, no shared ports, and the stream starts after nginx and the engine.
 
+**A frozen picture.** YouTube can go on accepting the stream while viewers see a picture that stopped;
+nothing on this machine shows an error. Put the live video's id (the part after `watch?v=`) in
+`stream.env` as `TERRACRON_STREAM_WATCH=` and the script looks at the video's public thumbnail once a
+minute. It restarts the stream when that has not changed for 20 minutes (`TERRACRON_STREAM_WATCH_MAX`,
+in seconds). The id changes when YouTube starts a new broadcast; with an old id the script logs a
+warning and restarts nothing.
+
 ## ISS camera stills (the "frames" player)
 
 The ISS box can show a still of NASA's stream, a new one about every minute (the page cross-fades to

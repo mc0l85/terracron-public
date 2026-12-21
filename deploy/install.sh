@@ -310,6 +310,8 @@ TERRACRON_STREAM_KEY=
 #TERRACRON_STREAM_INGEST=rtmps://a.rtmps.youtube.com/live2
 #TERRACRON_STREAM_RESOLUTION=1080
 #TERRACRON_STREAM_ENCODER=auto
+# Restart when YouTube shows viewers a frozen picture: the live video's id, the part after watch?v= in its address
+#TERRACRON_STREAM_WATCH=
 # Test without a key: record to a file instead of sending (also: sudo -u terracron-stream ... see docs/INSTALL.md)
 #TERRACRON_STREAM_OUTPUT=/var/lib/terracron-stream/test.mp4
 EOF

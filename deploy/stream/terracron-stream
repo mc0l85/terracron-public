@@ -18,6 +18,9 @@
 #   TERRACRON_STREAM_OUTPUT      test mode: record to this file (.flv .mp4 .mkv .ts) instead of
 #                                sending; needs no key
 #   TERRACRON_STREAM_DURATION    seconds to run, then stop cleanly (test mode; default: forever)
+#   TERRACRON_STREAM_WATCH       the live video's id (the part after watch?v=). Restart when YouTube shows
+#                                viewers a frozen picture; empty (default) = do not check
+#   TERRACRON_STREAM_WATCH_MAX   seconds without a new YouTube thumbnail that count as frozen, 1200
 # Rarely needed: TERRACRON_STREAM_GL (auto|software|hardware), TERRACRON_STREAM_X_DISPLAY (:99),
 #   TERRACRON_STREAM_SETTLE (seconds the page gets to load before capture, 8),
 #   TERRACRON_STREAM_WAIT (seconds to wait for the server at start, 120; 0 = do not wait),
@@ -137,6 +140,27 @@ st_browser_flags() {   # $1 = W  $2 = H  $3 = profile dir  $4 = gl flags
   echo "--kiosk --noerrdialogs --no-first-run --hide-crash-restore-bubble --disable-features=Translate --autoplay-policy=no-user-gesture-required --check-for-update-interval=31536000 --ozone-platform=x11 --window-position=0,0 --window-size=$1,$2 --force-device-scale-factor=1 --user-data-dir=$3 --password-store=basic --disable-dev-shm-usage $4"
 }
 
+# ---- is YouTube still showing the stream? --------------------------------------------------------
+# YouTube can freeze the picture for viewers while it goes on accepting the upload, so ffmpeg sees no
+# error. The public live thumbnail is a recent frame of what viewers get, and the map's clock makes every
+# new one different: one that stops changing means the picture is frozen. This returns when it is.
+# It only judges after it has seen the thumbnail change since the start: a wrong or old video id, or a
+# failed download, never restarts anything.
+st_watch() {   # $1 = video id  $2 = seconds without change that count as frozen  $3 = seconds between checks
+  local url="${TERRACRON_STREAM_WATCH_URL:-https://i.ytimg.com/vi/$1/maxresdefault_live.jpg}" last="" sum seen=0 since=$SECONDS warned=0
+  while sleep "$3"; do
+    sum="$(set -o pipefail; curl -fsS --max-time 20 "$url?t=$EPOCHSECONDS" 2>/dev/null | cksum)" || continue
+    if [ "$sum" != "$last" ]; then
+      [ -z "$last" ] || seen=1
+      last="$sum"; since=$SECONDS
+    elif [ $((SECONDS - since)) -ge "$2" ]; then
+      [ "$seen" = 0 ] || return 0
+      [ "$warned" = 1 ] || st_log "WARNING: YouTube's thumbnail of video $1 has not changed since the start; is that still the live video? (TERRACRON_STREAM_WATCH)"
+      warned=1
+    fi
+  done
+}
+
 # ---- processes --------------------------------------------------------------------------------
 PIDS=()
 st_stop_all() {
@@ -173,6 +197,7 @@ st_main() {
   local out="${TERRACRON_STREAM_OUTPUT:-}" dur="${TERRACRON_STREAM_DURATION:-}"
   local xd="${TERRACRON_STREAM_X_DISPLAY:-:99}" settle="${TERRACRON_STREAM_SETTLE:-8}"
   local wait_s="${TERRACRON_STREAM_WAIT:-120}" kbps enc browser url home prof glf fmt vargs
+  local watch="${TERRACRON_STREAM_WATCH:-}" watch_max="${TERRACRON_STREAM_WATCH_MAX:-1200}" watch_every="${TERRACRON_STREAM_WATCH_EVERY:-60}"
   local keymode="" dest="" mode
   KEYFILE=""
 
@@ -183,6 +208,8 @@ st_main() {
   [[ $server =~ ^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?/?$ ]] || st_die "TERRACRON_STREAM_SERVER: http://host[:port]" 78
   [[ $xd =~ ^:[0-9]{1,3}$ ]] || st_die "TERRACRON_STREAM_X_DISPLAY: like :99" 78
   [[ $settle =~ ^[0-9]{1,3}$ ]] && [[ $wait_s =~ ^[0-9]{1,4}$ ]] || st_die "TERRACRON_STREAM_SETTLE / _WAIT: whole seconds" 78
+  [ -z "$watch" ] || [[ $watch =~ ^[A-Za-z0-9_-]{11}$ ]] || st_die "TERRACRON_STREAM_WATCH: the 11 characters after watch?v=" 78
+  [[ $watch_max =~ ^[0-9]{1,6}$ ]] && [[ $watch_every =~ ^[1-9][0-9]{0,3}$ ]] || st_die "TERRACRON_STREAM_WATCH_MAX / _EVERY: whole seconds" 78
   [ -z "$dur" ] || [[ $dur =~ ^[0-9]{1,6}$ ]] || st_die "TERRACRON_STREAM_DURATION: whole seconds" 78
   case "$enc_want" in auto|x264|nvenc) ;; *) st_die "TERRACRON_STREAM_ENCODER must be auto, x264 or nvenc (is: $enc_want)" 78 ;; esac
   glf="$(st_gl_flags "${TERRACRON_STREAM_GL:-auto}")" || st_die "TERRACRON_STREAM_GL must be auto, software or hardware" 78
@@ -279,9 +306,16 @@ st_main() {
   FFPID=$!; PIDS+=("$FFPID")
   st_log "running: Xvfb $XPID, browser $BPID, ffmpeg $FFPID"
 
-  local rc=0
-  wait -n "$XPID" "$BPID" "$FFPID"; rc=$?
-  if ! kill -0 "$FFPID" 2>/dev/null; then
+  local rc=0 WPID=""
+  if [ "$mode" = rtmp ] && [ -n "$watch" ]; then
+    st_watch "$watch" "$watch_max" "$watch_every" &
+    WPID=$!; PIDS+=("$WPID")
+    st_log "watching YouTube's thumbnail of video $watch (restart after ${watch_max}s without a new one)"
+  fi
+  wait -n "$XPID" "$BPID" "$FFPID" $WPID; rc=$?
+  if [ -n "$WPID" ] && ! kill -0 "$WPID" 2>/dev/null && kill -0 "$FFPID" 2>/dev/null; then
+    st_log "YouTube shows viewers a frozen picture (no new thumbnail for ${watch_max}s): restarting"; rc=1
+  elif ! kill -0 "$FFPID" 2>/dev/null; then
     wait "$FFPID" 2>/dev/null; rc=$?
     st_log "ffmpeg ended (exit $rc)"
   elif ! kill -0 "$BPID" 2>/dev/null; then st_log "the browser ended"; rc=1

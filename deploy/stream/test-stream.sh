@@ -133,6 +133,21 @@ done
 CHECK="no key: exit 78 (systemd does not retry), message names the file"; check bash -c 'out="$(TERRACRON_STREAM_KEY= TERRACRON_STREAM_FFMPEG="$2" "$1" 2>&1)"; rc=$?; [ $rc = 78 ] && grep -Fq /etc/terracron/stream.env <<< "$out"' _ "$STREAM" "$T/ff-nonv"
 CHECK="a key with odd characters is refused without showing it"; check bash -c 'out="$(TERRACRON_STREAM_KEY="bad key;rm" TERRACRON_STREAM_FFMPEG="$2" "$1" 2>&1)"; rc=$?; [ $rc = 78 ] && ! grep -Fq "bad key" <<< "$out"' _ "$STREAM" "$T/ff-nonv"
 
+# ---- the frozen-picture watch (a local web server stands in for YouTube's thumbnail)
+mkdir -p "$T/thumb"; echo one > "$T/thumb/a.jpg"
+WPORT="$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
+python3 -I -m http.server "$WPORT" --bind 127.0.0.1 --directory "$T/thumb" >/dev/null 2>&1 &
+WSRV=$!; sleep 1
+# prints how watching for at most $1 s ended: frozen | quiet; the watch's log goes to $2
+watch_run() { TERRACRON_STREAM_WATCH_URL="http://127.0.0.1:$WPORT/$3" timeout "$1" bash -c '. "$1"; st_watch abcdefghijk 3 1' _ "$STREAM" 2> "$2" && echo frozen || echo quiet; }
+( sleep 2.5; echo two > "$T/thumb/a.jpg" ) &
+CHECK="watch: a picture that changed and then stopped is frozen"; check test "$(watch_run 12 "$T/w1.log" a.jpg)" = frozen
+CHECK="watch: one that never changed since the start restarts nothing, and says so"; check bash -c '[ "$1" = quiet ] && [ "$(grep -c WARNING "$2")" = 1 ]' _ "$(watch_run 7 "$T/w2.log" a.jpg)" "$T/w2.log"
+( for i in 1 2 3 4 5 6 7 8; do sleep 1; echo "n$i" > "$T/thumb/b.jpg"; done ) &
+CHECK="watch: one that keeps changing is not frozen";             check test "$(watch_run 8 "$T/w3.log" b.jpg)" = quiet
+CHECK="watch: failed downloads (404) restart nothing";            check test "$(watch_run 6 "$T/w4.log" none.jpg)" = quiet
+CHECK="watch: an id that is not one is refused (exit 78)";        check bash -c 'TERRACRON_STREAM_WATCH="../x" TERRACRON_STREAM_KEY=abcd TERRACRON_STREAM_FFMPEG="$2" "$1" >/dev/null 2>&1; [ $? = 78 ]' _ "$STREAM" "$T/ff-nonv"
+
 # ---- key delivery: ask the ffmpeg that is installed (never assume)
 printf '#!/bin/sh\ncase "$*" in *-/rtmp_playpath*) exit 0;; esac\nexit 1\n' > "$T/ff-file"; chmod +x "$T/ff-file"
 CHECK="probe: an ffmpeg that takes -/rtmp_playpath is detected"; check bash -c '. "$1"; FFMPEG="$2"; st_file_option_ok' _ "$STREAM" "$T/ff-file"
@@ -304,6 +319,16 @@ else
   CHECK="rtmp push: the listener received h264 + aac under the key"; check bash -c 'ffprobe -v error -show_entries stream=codec_name -of csv=p=0 "$1" | sort | tr "\n" " " | grep -Fq "aac h264"' _ "$T/recv.flv"
   CHECK="rtmp push: the key is in no log line";                  check bash -c '! grep -Fq -- "$2" "$1"' _ "$T/runr.log" "$KEY"
   CHECK="rtmp push: the log says where it sent (without the key)"; check grep -Fq "sending to rtmp://127.0.0.1:$PORT/live2/<stream key>" "$T/runr.log"
+  # YouTube shows a frozen picture: the whole stream ends, so systemd starts a new one
+  echo f1 > "$T/thumb/c.jpg"; ( sleep 5; echo f2 > "$T/thumb/c.jpg" ) &
+  PORT="$(python3 -I -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1",0)); print(s.getsockname()[1])')"
+  "$FF" -hide_banner -v error -rtmp_listen 1 -f flv -i "rtmp://127.0.0.1:$PORT/live2/$KEY" -t 40 -c copy -y "$T/recvw.flv" > "$T/recvw.log" 2>&1 &
+  RP=$!; sleep 1
+  TERRACRON_STREAM_WATCH=abcdefghijk TERRACRON_STREAM_WATCH_URL="http://127.0.0.1:$WPORT/c.jpg" TERRACRON_STREAM_WATCH_MAX=3 TERRACRON_STREAM_WATCH_EVERY=1 \
+    TERRACRON_STREAM_KEY="$KEY" TERRACRON_STREAM_INGEST="rtmp://127.0.0.1:$PORT/live2" timeout 30 "$STREAM" > "$T/runw.log" 2>&1; rc=$?
+  wait "$RP" 2>/dev/null
+  CHECK="frozen on YouTube: the stream ends non-zero and says why"; check bash -c '[ "$1" = 1 ] && grep -Fq "frozen picture" "$2"' _ "$rc" "$T/runw.log"
+  CHECK="frozen on YouTube: Xvfb, browser and ffmpeg are gone";  check_all gone "Xvfb :97" "$T/browser"
   # no listener: ffmpeg's own error message names the full URL; the script must hide the key in it
   TERRACRON_STREAM_KEY="$KEY" TERRACRON_STREAM_INGEST="rtmp://127.0.0.1:9/live2" TERRACRON_STREAM_DURATION=4 "$STREAM" > "$T/rune.log" 2>&1; rc=$?
   CHECK="rtmp refused: the stream ends non-zero (systemd restarts it)"; check test "$rc" != 0
@@ -312,4 +337,5 @@ else
   CHECK="no key written to disk under the state directory";      check bash -c '! grep -rFq -- "$2" "$1" 2>/dev/null' _ "$T/home" "$KEY"
 fi
 
+kill "$WSRV" 2>/dev/null
 if [ "$fail" = 0 ]; then echo "TEST_OK"; else echo "TEST_FAILED"; exit 1; fi
